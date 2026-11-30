@@ -8,7 +8,7 @@ A one-page practice tool for multiplying binomials of the form (x + a)(x + b), w
 
 1. **FOIL, one letter at a time.** Choose F, O, I, or L. The two pieces being multiplied are highlighted, and you type their product and check it.
 2. **Simplify.** Once all four terms are filled in, pick the two that can be combined, then write the full simplified expression.
-3. **See that they match.** A graph shows the factored form and the simplified form as the same curve. Click the graph to copy the equations and open Desmos, then paste to explore them there. If the simplified answer is wrong, the graph shows where the two differ.
+3. **See that they match.** A graph shows the factored form and the simplified form as the same curve. The graph is a live [Desmos](https://www.desmos.com/) graph that can be dragged, zoomed, and opened into the full calculator. If the simplified answer is wrong, the graph shows where the two differ.
 
 Wrong answers get a short nudge and are kept in an "already tried" list. A "Show me" button appears after two misses.
 
@@ -25,6 +25,8 @@ Arrow keys move between the FOIL letters and between the terms; Enter selects. E
 ## Running it yourself
 
 Everything is in `index.html`. There is no build step and no server: open the file in a browser, or host it on any static site.
+
+The final graph uses the Desmos API. If you host your own copy, request your own API key from Desmos and replace the one in `index.html`. Without Desmos, the page falls back to a built-in static graph.
 
 ## License
 

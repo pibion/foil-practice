@@ -138,6 +138,8 @@ footer a { color: var(--f); }
 .graph .cap { color: var(--ink); font-weight: 500; }
 kbd { display: inline-block; font: 600 13px/1.5 var(--font-ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 5px; padding: 0 7px; margin: 0 1px; }
 .eq { white-space: nowrap; }
+[hidden] { display: none !important; }
+#dcalc { height: 340px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
 #copied { color: var(--good); font-weight: 600; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
@@ -306,6 +308,7 @@ function announce() {
   if (t) setTimeout(function () { live.textContent = t; }, 60);
 }
 function render(user) {
+  if (calc) { try { calc.destroy(); } catch (err) {} calc = null; }
   var a = S.a, b = S.b, act = S.active, d = act ? def(act) : null;
   function term(id, html) { return '<span class="t' + (d && d.t.indexOf(id) >= 0 ? ' hl' : '') + '" data-t="' + id + '">' + html + '</span>'; }
   function sn(n) { return (n < 0 ? '− ' : '+ ') + Math.abs(n); }
@@ -365,6 +368,7 @@ function render(user) {
     else if (S.phase === 'done') tgt = document.getElementById('result');
   }
   if (tgt) tgt.focus();
+  if (S.phase === 'done') mountDesmos();
 }
 function fmtn(n) { return (n < 0 ? '−' : '') + Math.abs(n); }
 function niceStep(r) { var raw = r / 6, p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), m = raw / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
@@ -403,10 +407,52 @@ function graphView(w) {
   var it = function (t) { return t.replace(/x/g, '<i>x</i>'); };
   return '<div class="graph"' + (w ? ' style="margin-top:16px"' : '') + '><h3>' + (w ? 'Your answer next to the original' : 'Two ways to write it, one curve') + '</h3><div class="legend"><span><i class="sw-band"></i><span class="m">y = ' + it('(x ' + sn(a) + ')(x ' + sn(b) + ')') + '</span></span><span><i class="sw-thin' + (w ? ' wrong' : '') + '"></i><span class="m">' + (w ? 'your answer: ' : '') + 'y = ' + it(poly(w || [p, s, 1])) + '</span></span></div>' +
     (w ? '' : '<p class="pre">The thin line sits exactly on top of the thick band, so both forms give the same y for every x. The curve crosses the y-axis at the Last term.</p>') +
+    (w ? '' : '<div id="dwrap" hidden><div id="dcalc"></div><p class="cap">This is a live Desmos graph. Drag to move it, and pinch or scroll to zoom.</p><p class="row"><button type="button" class="btn quiet" data-act="expand" aria-expanded="false">Open the full calculator</button></p></div><div id="dfallback">') +
     (w ? '' : '<a class="glink" href="https://www.desmos.com/calculator" target="_blank" rel="noopener" data-act="desmos" title="Click to copy the equations and open Desmos" aria-label="Graph of the factored form and the simplified form. The two curves overlap exactly. Activate to copy both equations and open Desmos in a new tab.">') +
     '<svg viewBox="0 0 ' + W + ' ' + H + '"' + (w ? ' role="img" aria-label="Graph of the original product and your answer. The two curves do not match."' : ' aria-hidden="true"') + '>' + o + '</svg>' + (w ? '' : '</a>') +
     (w ? '<p>If your answer equalled the original, the red line would sit on the blue band everywhere. Where it leaves the band, the two give different values.</p></div>'
-      : '<p class="cap">' + pasteHint() + ' <span id="copied"></span></p></div>');
+      : '<p class="cap">' + pasteHint() + ' <span id="copied"></span></p></div></div>');
+}
+var calc = null, desmosState = 0, desmosWaiters = [];
+var DESMOS_SRC = 'https://www.desmos.com/api/v1.13/calculator.js?apiKey=5081d9c63e55412d91a8755cccfc58b1';
+function loadDesmos(cb) {
+  if (typeof window === 'undefined') return;
+  if (window.Desmos) { if (cb) cb(); return; }
+  if (cb) desmosWaiters.push(cb);
+  if (desmosState) return;
+  desmosState = 1;
+  var sc = document.createElement('script');
+  sc.src = DESMOS_SRC; sc.async = true;
+  sc.onload = function () { var w = desmosWaiters; desmosWaiters = []; w.forEach(function (f) { f(); }); };
+  sc.onerror = function () { desmosWaiters = []; };
+  document.head.appendChild(sc);
+}
+function graphBounds() {
+  var a = S.a, b = S.b, s = a + b, r1 = -a, r2 = -b;
+  var f = function (x) { return (x + a) * (x + b); };
+  var x0 = Math.min(r1, r2, 0) - 3, x1 = Math.max(r1, r2, 0) + 3;
+  var y0 = Math.min(f(-s / 2), 0), y1 = Math.max(f(x0), f(x1), 0), pad = (y1 - y0) * 0.1;
+  return { left: x0, right: x1, bottom: y0 - pad, top: y1 + pad };
+}
+function desmosLatex() {
+  var a = S.a, b = S.b, s = a + b, p = a * b;
+  function sg(n) { return (n < 0 ? '-' : '+') + Math.abs(n); }
+  return ['y=\\left(x' + sg(a) + '\\right)\\left(x' + sg(b) + '\\right)',
+    'y=x^{2}' + (s ? (s < 0 ? '-' : '+') + (Math.abs(s) === 1 ? '' : Math.abs(s)) + 'x' : '') + sg(p)];
+}
+function mountDesmos() {
+  var box = document.getElementById('dcalc'), wrap = document.getElementById('dwrap'), fb = document.getElementById('dfallback');
+  if (!box || !wrap || calc) return;
+  if (!window.Desmos || !window.Desmos.GraphingCalculator) { loadDesmos(mountDesmos); return; }
+  try {
+    wrap.hidden = false;
+    calc = window.Desmos.GraphingCalculator(box, { expressions: false, keypad: false, settingsMenu: false, zoomButtons: true, border: false });
+    var lx = desmosLatex();
+    calc.setExpression({ id: 'factored', latex: lx[0], color: '#2d70b3', lineWidth: 9, lineOpacity: 0.35 });
+    calc.setExpression({ id: 'expanded', latex: lx[1], color: '#000000', lineWidth: 2, lineOpacity: 1 });
+    calc.setMathBounds(graphBounds());
+    if (fb) fb.hidden = true;
+  } catch (err) { wrap.hidden = true; if (fb) fb.hidden = false; calc = null; }
 }
 function drawArc() {
   var wrap = document.getElementById('wrap'), path = document.getElementById('arcp');
@@ -442,6 +488,14 @@ if (typeof document !== 'undefined') {
         if (live) live.textContent = text;
       };
       try { navigator.clipboard.writeText(asciiEqs()).then(function () { done(true); }, function () { done(false); }); } catch (err) { done(false); }
+      return;
+    }
+    if (act === 'expand') {
+      var big = el.getAttribute('aria-expanded') !== 'true', box = document.getElementById('dcalc');
+      el.setAttribute('aria-expanded', big ? 'true' : 'false');
+      el.textContent = big ? 'Back to the small graph' : 'Open the full calculator';
+      if (box) box.style.height = big ? 'min(78vh, 620px)' : '340px';
+      if (calc) { calc.updateSettings({ expressions: big, keypad: big, settingsMenu: big }); if (calc.resize) calc.resize(); }
       return;
     }
     if (act === 'step') { S.active = k; S.msg = null; }
@@ -483,6 +537,7 @@ if (typeof document !== 'undefined') {
   document.getElementById('new').addEventListener('click', function () { newProblem(true); });
   window.addEventListener('resize', drawArc);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawArc);
+  loadDesmos();
   newProblem(true);
 }
 </script>
