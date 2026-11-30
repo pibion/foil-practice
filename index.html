@@ -369,6 +369,12 @@ function asciiEqs() {
   function fa(n) { return '(x' + (n < 0 ? '-' : '+') + Math.abs(n) + ')'; }
   return 'y=' + fa(a) + fa(b) + '\ny=x^2' + (s ? (s < 0 ? '-' : '+') + (Math.abs(s) === 1 ? '' : Math.abs(s)) + 'x' : '') + (p < 0 ? '-' : '+') + Math.abs(p);
 }
+function pasteHint() {
+  var touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  var mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
+  if (touch) return 'In Desmos, press and hold the first empty line, then tap Paste. Both curves appear.';
+  return 'In Desmos, click the first empty line and press ' + (mac ? 'Command+V' : 'Ctrl+V') + ' to paste. Both curves appear.';
+}
 function graphView(w) {
   var a = S.a, b = S.b, s = a + b, p = a * b, r1 = -a, r2 = -b;
   var f = function (x) { return (x + a) * (x + b); };
@@ -395,7 +401,7 @@ function graphView(w) {
     (w ? '' : '<a class="glink" href="https://www.desmos.com/calculator" target="_blank" rel="noopener" data-act="desmos" title="Click to copy the equations and open Desmos" aria-label="Graph of the factored form and the simplified form. The two curves overlap exactly. Activate to copy both equations and open Desmos in a new tab.">') +
     '<svg viewBox="0 0 ' + W + ' ' + H + '"' + (w ? ' role="img" aria-label="Graph of the original product and your answer. The two curves do not match."' : ' aria-hidden="true"') + '>' + o + '</svg>' + (w ? '' : '</a>') +
     (w ? '<p>If your answer equalled the original, the red line would sit on the blue band everywhere. Where it leaves the band, the two give different values.</p></div>'
-      : '<p class="cap">Click the graph to copy the equations and open Desmos. Paste once there and both curves appear. <span id="copied"></span></p>' +
+      : '<p class="cap">Click the graph to copy the equations and open Desmos. ' + pasteHint() + ' <span id="copied"></span></p>' +
         '<p>The thin line sits exactly on top of the thick band, so both forms give the same y for every x. The curve crosses the y-axis at the Last term.</p></div>');
 }
 function drawArc() {
