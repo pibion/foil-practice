@@ -1,0 +1,31 @@
+# FOIL Practice
+
+**Try it: https://pibion.github.io/foil-practice/**
+
+A one-page practice tool for multiplying binomials of the form (x + a)(x + b), where a and b are random integers from ±1 to ±12.
+
+## How it works
+
+1. **FOIL, one letter at a time.** Choose F, O, I, or L. The two pieces being multiplied are highlighted, and you type their product and check it.
+2. **Simplify.** Once all four terms are filled in, pick the two that can be combined, then write the full simplified expression.
+3. **See that they match.** A graph shows the factored form and the simplified form as the same curve. If the simplified answer is wrong, the graph shows where the two differ.
+
+Wrong answers get a short nudge and are kept in an "already tried" list. A "Show me" button appears after two misses.
+
+## Typing answers
+
+- For x squared, type `x^2` (it turns into x²) or use the x² button. `xx` and `x*x` also work.
+- Use `-` for negatives.
+- It's more polite to put the number in front of the variable: write `7x`, not `x*7`.
+
+## Keyboard use
+
+Arrow keys move between the FOIL letters and between the terms; Enter selects. Enter in an answer box checks the answer.
+
+## Running it yourself
+
+Everything is in `index.html`. There is no build step and no server: open the file in a browser, or host it on any static site.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

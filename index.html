@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FOIL Practice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one narrow worksheet column; the expression is the hero, each FOIL letter owns one color everywhere it appears. */
+:root {
+  --bg: #f1f4f9;
+  --surface: #ffffff;
+  --ink: #18213a;
+  --muted: #586480;
+  --line: #d3dae8;
+  --accent: #24345c;
+  --on-accent: #ffffff;
+  --good: #136f49;
+  --bad: #ae322b;
+  --f: #2460c4;
+  --o: #b8520a;
+  --i: #0c7f62;
+  --l: #8e39b3;
+  --font-ui: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-math: "STIX Two Text", "Cambria Math", Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #131826; --surface: #1c2334; --ink: #e8ecf6; --muted: #9ba6bd; --line: #34405b;
+    --accent: #c7d4ff; --on-accent: #141a2c; --good: #6ddbac; --bad: #ff9c91;
+    --f: #84b3ff; --o: #ffa96b; --i: #62d8b3; --l: #d7a0f2;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #131826; --surface: #1c2334; --ink: #e8ecf6; --muted: #9ba6bd; --line: #34405b;
+  --accent: #c7d4ff; --on-accent: #141a2c; --good: #6ddbac; --bad: #ff9c91;
+  --f: #84b3ff; --o: #ffa96b; --i: #62d8b3; --l: #d7a0f2;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 16px; line-height: 1.5; }
+main { max-width: 640px; margin: 0 auto; padding: 28px 16px 56px; display: flex; flex-direction: column; gap: 18px; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h1 { font-size: 22px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 13px; font-weight: 600; margin: 0 0 8px; color: var(--muted); text-transform: none; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--f); outline-offset: 2px; }
+.btn { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-weight: 600; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.btn.quiet { font-weight: 500; color: var(--muted); }
+
+.expr-wrap { position: relative; padding: 50px 0; text-align: center; }
+.expr { font-family: var(--font-math); font-size: clamp(34px, 9vw, 52px); line-height: 1.1; white-space: nowrap; }
+.expr i { font-style: italic; }
+.t { display: inline-block; padding: 0 6px; border-radius: 8px; transition: background-color .15s, color .15s; }
+.t.hl { color: var(--step); background: color-mix(in srgb, var(--step) 16%, transparent); }
+#arc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+#arc path { fill: none; stroke: var(--step); stroke-width: 2.5; stroke-linecap: round; }
+[data-step="F"] { --step: var(--f); } [data-step="O"] { --step: var(--o); }
+[data-step="I"] { --step: var(--i); } [data-step="L"] { --step: var(--l); }
+
+.letters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.letter { background: var(--surface); border: 2px solid var(--line); border-radius: 10px; padding: 8px 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 0; position: relative; }
+.letter b { font-size: 26px; font-weight: 700; line-height: 1.1; color: var(--step); }
+.letter span { font-size: 13px; color: var(--muted); }
+.letter:hover:not(:disabled) { border-color: var(--step); }
+.letter.active { border-color: var(--step); background: color-mix(in srgb, var(--step) 10%, var(--surface)); }
+.letter.done::after { content: "\2713"; position: absolute; top: 4px; right: 8px; font-size: 14px; font-weight: 700; color: var(--good); }
+.letter:disabled { cursor: default; opacity: .75; }
+
+.work { margin-top: 16px; min-height: 96px; }
+.prompt { font-size: 17px; margin: 0 0 10px; }
+.prompt .m, .m { font-family: var(--font-math); font-size: 1.15em; }
+.prompt strong { color: var(--step); }
+form.ans { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+form.ans input { font-family: var(--font-math); font-size: 22px; padding: 6px 10px; width: 9.5em; max-width: 100%; flex: 1 1 8em; border: 2px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+.sq { font-family: var(--font-math); font-size: 19px; padding: 6px 12px; }
+.hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+.hint code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.msg { margin: 12px 0 0; font-weight: 600; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.msg.good { color: var(--good); } .msg.bad { color: var(--bad); } .msg.info { color: var(--muted); font-weight: 500; }
+.tried { margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+.chip { font-family: var(--font-math); font-size: 16px; color: var(--muted); border: 1px dashed var(--line); border-radius: 999px; padding: 0 10px; text-decoration: line-through; text-decoration-color: var(--bad); }
+
+.terms { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.slot { flex: 1 1 110px; min-width: 0; border: 2px dashed var(--line); border-radius: 10px; padding: 6px 8px 8px; text-align: center; background: transparent; display: flex; flex-direction: column; gap: 2px; }
+.slot small { font-size: 12px; font-weight: 700; color: var(--step); }
+.slot .v { font-family: var(--font-math); font-size: 24px; min-height: 1.5em; color: var(--ink); white-space: nowrap; }
+.slot.filled { border-style: solid; }
+button.slot:hover { border-color: var(--muted); }
+button.slot.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.slot.like { border-color: var(--good); background: color-mix(in srgb, var(--good) 12%, var(--surface)); }
+.letter:focus, button.slot:focus { outline: 3px solid var(--f); outline-offset: 2px; }
+.result { font-family: var(--font-math); font-size: clamp(22px, 6vw, 30px); margin: 4px 0 12px; overflow-x: auto; white-space: nowrap; }
+.result:focus-visible { outline: 3px solid var(--f); outline-offset: 4px; border-radius: 4px; }
+.graph { margin: 4px 0 14px; }
+.graph h3 { font-size: 15px; font-weight: 600; margin: 0 0 6px; }
+.graph svg { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.graph .ax { stroke: var(--muted); stroke-width: 1; }
+.graph text { font-family: var(--font-ui); font-size: 12px; fill: var(--muted); }
+.graph text.pt { fill: var(--ink); font-weight: 600; }
+.graph .band { fill: none; stroke: var(--f); stroke-opacity: .32; stroke-width: 10; stroke-linecap: round; }
+.graph .thin { fill: none; stroke: var(--ink); stroke-width: 1.75; }
+.graph .thin.wrong { stroke: var(--bad); stroke-width: 2.25; }
+.sw-thin.wrong { border-top-color: var(--bad); }
+.graph circle { fill: var(--ink); stroke: var(--bg); stroke-width: 2; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; margin: 0 0 8px; }
+.legend > span { display: inline-flex; align-items: center; gap: 8px; }
+.legend .m { font-size: 17px; }
+.sw-band { width: 26px; height: 9px; border-radius: 5px; background: color-mix(in srgb, var(--f) 32%, transparent); }
+.sw-thin { width: 26px; height: 0; border-top: 2px solid var(--ink); }
+.graph p { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
+.graph a { color: var(--f); }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+@media (prefers-reduced-motion: reduce) { .t { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>FOIL practice</h1>
+    <button class="btn quiet" id="new" type="button">New problem</button>
+  </header>
+  <div id="app"></div>
+  <div id="live" class="sr-only" aria-live="polite"></div>
+</main>
+<script>
+var ORDER = ['F', 'O', 'I', 'L'];
+var NAMES = { F: 'First', O: 'Outer', I: 'Inner', L: 'Last' };
+var S = {};
+
+function rnd() { var n = 1 + Math.floor(Math.random() * 12); return Math.random() < 0.5 ? -n : n; }
+function mag(c, pow) {
+  var m = Math.abs(c);
+  if (pow === 0) return '' + m;
+  return (m === 1 ? '' : m) + 'x' + (pow === 2 ? '²' : '');
+}
+function signed(c, pow) { return (c < 0 ? '−' : '') + mag(c, pow); }
+function joined(c, pow) { return (c < 0 ? '− ' : '+ ') + mag(c, pow); }
+function fac(n) { return n < 0 ? '(−' + Math.abs(n) + ')' : '' + n; }
+function poly(c) {
+  var out = '';
+  for (var p = 2; p >= 0; p--) { if (c[p] === 0) continue; out += out ? ' ' + joined(c[p], p) : signed(c[p], p); }
+  return out || '0';
+}
+function def(k) {
+  var a = S.a, b = S.b;
+  if (k === 'F') return { t: ['x1', 'x2'], l: 'x', r: 'x', pow: 2, coef: 1 };
+  if (k === 'O') return { t: ['x1', 'b'], l: 'x', r: fac(b), pow: 1, coef: b };
+  if (k === 'I') return { t: ['a', 'x2'], l: fac(a), r: 'x', pow: 1, coef: a };
+  return { t: ['a', 'b'], l: fac(a), r: fac(b), pow: 0, coef: a * b };
+}
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function pretty(raw) { return raw.trim().replace(/\^2/g, '²').replace(/-/g, '−'); }
+
+function parse(raw) {
+  var s = raw.toLowerCase().replace(/\s+/g, '').replace(/[−–—]/g, '-').replace(/²/g, '^2')
+    .replace(/[()]/g, '').replace(/[·×]/g, '*');
+  s = s.replace(/x\*x/g, 'x^2');
+  if (!s) return { err: 'empty' };
+  var pm = /^([+-]?)x\*\(?([+-]?)(\d+)\)?$/.exec(raw.toLowerCase().replace(/\s+/g, '').replace(/[−–—]/g, '-').replace(/[·×]/g, '*'));
+  if (pm) { var neg = (pm[1] === '-') !== (pm[2] === '-'); return { err: "It's more polite to put the number in front of the variable. Write " + (neg ? '−' : '') + pm[3] + 'x instead of x*' + (pm[2] === '-' ? '(−' + pm[3] + ')' : pm[3]) + ' to be a polite mathematician.' }; }
+  var pn = /^[+-]?\d+\*x$/.exec(s);
+  if (pn) return { err: 'You can leave out the multiplication sign. Write ' + pretty(s.replace('*', '')) + '.' };
+  if (s.indexOf('*') >= 0) return { err: 'star' };
+  s = s.replace(/\+-|-\+/g, '-').replace(/--/g, '+');
+  var parts = s.match(/[+-]?[^+-]+/g);
+  if (!parts || parts.join('') !== s) return { err: 'read' };
+  var c = [0, 0, 0], other = false, n1 = 0, single = null;
+  for (var i = 0; i < parts.length; i++) {
+    var m = /^([+-]?)(\d*)(?:(xx)|x\^(\d+)|x(\d)|(x))?$/.exec(parts[i]);
+    if (!m) return { err: 'read' };
+    var pow = m[3] ? 2 : m[4] ? +m[4] : m[5] ? +m[5] : m[6] ? 1 : 0;
+    if (pow === 0 && m[2] === '') return { err: 'read' };
+    var coef = (m[2] === '' ? 1 : +m[2]) * (m[1] === '-' ? -1 : 1);
+    if (pow > 2) other = true; else c[pow] += coef;
+    if (pow === 1) n1++;
+    single = { pow: pow, coef: coef };
+  }
+  return { c: c, other: other, n: parts.length, n1: n1, single: single, norm: s, bare: /x\d/.test(s) };
+}
+function readErr(e) {
+  if (e.indexOf(' ') > 0) return e;
+  if (e === 'empty') return 'Type an answer first.';
+  if (e === 'star') return 'Multiply it out before you type it. For example, write 7x for x times 7.';
+  return "I couldn't read that. Try something like x^2, -3x, or 12.";
+}
+
+function newProblem(user) {
+  S = { a: rnd(), b: rnd(), steps: {}, active: null, phase: 'foil', picked: [], pairTried: [], finalTried: [], finalMisses: 0, msg: null };
+  ORDER.forEach(function (k) { S.steps[k] = { done: false, tried: [], misses: 0 }; });
+  render(user === true);
+}
+
+function checkStep(raw) {
+  var k = S.active, st = S.steps[k], d = def(k), p = parse(raw);
+  if (p.err) { S.msg = { kind: 'bad', text: readErr(p.err) }; return; }
+  if (p.n !== 1) { S.msg = { kind: 'bad', text: 'This box takes just one term: the product of the two highlighted pieces.' }; return; }
+  var t = p.single;
+  if (!p.other && t.pow === d.pow && t.coef === d.coef) {
+    st.done = true;
+    var left = ORDER.filter(function (x) { return !S.steps[x].done; });
+    if (left.length) S.msg = { kind: 'good', text: 'Correct. Next, click ' + left[0] + '.' };
+    else { S.phase = 'pick'; S.active = null; S.msg = null; }
+    return;
+  }
+  if (st.tried.some(function (x) { return x.norm === p.norm; })) { S.msg = { kind: 'bad', text: 'You already tried that one.' }; return; }
+  st.tried.push({ norm: p.norm, show: pretty(raw) }); st.misses++;
+  var text;
+  if (t.pow === d.pow && t.coef === -d.coef) text = 'Right size, wrong sign. Look at the signs of the two pieces you are multiplying.';
+  else if (t.coef === d.coef && t.pow !== d.pow) text = "The number is right. Check how many x's you are multiplying.";
+  else text = 'Not quite. Multiply the two highlighted pieces.';
+  if (p.bare && d.pow === 1) text += " If you mean x times a number, it's more polite to put the number in front, like 7x.";
+  S.msg = { kind: 'bad', text: text };
+}
+function kind(k) { return k === 'F' ? 'an x² term' : k === 'L' ? 'a plain number' : 'an x term'; }
+function pick(k) {
+  S.lastPick = k;
+  var i = S.picked.indexOf(k);
+  if (i >= 0) { S.picked.splice(i, 1); S.msg = null; return; }
+  S.picked.push(k);
+  if (S.picked.length < 2) { S.msg = null; return; }
+  var p = S.picked.slice().sort(function (x, y) { return ORDER.indexOf(x) - ORDER.indexOf(y); });
+  S.picked = [];
+  if (p[0] === 'O' && p[1] === 'I') {
+    S.phase = 'final';
+    S.msg = { kind: 'good', text: S.a + S.b === 0 ? 'Yes. Those are like terms, and here they add to zero.' : 'Yes. Both are a number times x, so they combine.' };
+    return;
+  }
+  var A = def(p[0]), B = def(p[1]);
+  var label = signed(A.coef, A.pow) + ' and ' + signed(B.coef, B.pow);
+  if (S.pairTried.indexOf(label) < 0) S.pairTried.push(label);
+  S.msg = { kind: 'bad', text: label + " can't be combined: one is " + kind(p[0]) + ', the other is ' + kind(p[1]) + '.' };
+}
+function checkFinal(raw) {
+  var p = parse(raw), want = [S.a * S.b, S.a + S.b, 1];
+  if (p.err) { S.msg = { kind: 'bad', text: readErr(p.err) }; return; }
+  var eq = !p.other && p.c[0] === want[0] && p.c[1] === want[1] && p.c[2] === want[2];
+  if (eq && p.n1 > 1) { S.msg = { kind: 'bad', text: "That's equal, but the x terms aren't combined yet. Add them into one term." }; return; }
+  if (eq) { S.phase = 'done'; S.msg = null; return; }
+  if (S.finalTried.some(function (x) { return x.norm === p.norm; })) { S.msg = { kind: 'bad', text: 'You already tried that one.' }; return; }
+  S.finalTried.push({ norm: p.norm, show: pretty(raw) }); S.finalMisses++;
+  S.lastWrong = p.other ? null : p.c;
+  var text = 'Not quite.';
+  if (!p.other && p.c[2] === 1 && p.c[0] === want[0]) text = 'The x² and the number are right. Add the two x terms again: ' + signed(S.b, 1) + ' ' + joined(S.a, 1) + '.';
+  else if (!p.other && p.c[2] === 1 && p.c[1] === want[1]) text = 'The x² and the x term are right. Check the plain number.';
+  S.msg = { kind: 'bad', text: text };
+}
+
+function triedHtml(list) {
+  if (!list.length) return '';
+  return '<div class="tried"><span>Already tried:</span>' + list.map(function (x) { return '<span class="chip">' + esc(x.show || x) + '</span>'; }).join('') + '</div>';
+}
+function msgHtml(extra) {
+  if (!S.msg && !extra) return '<p class="msg"></p>';
+  return '<p class="msg ' + (S.msg ? S.msg.kind : 'info') + '"><span>' + (S.msg ? esc(S.msg.text) : '') + '</span>' + (extra || '') + '</p>';
+}
+function inputHtml(label) {
+  return '<form class="ans" data-form="1" autocomplete="off"><input id="ans" type="text" aria-label="' + label + '" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+    '<button type="button" class="btn sq" tabindex="0" data-act="sq" aria-label="Insert squared">x²</button>' +
+    '<button type="submit" class="btn primary">Check</button></form>' +
+    '<p class="hint">For x squared, type <code>x^2</code> (it turns into x²) or use the x² button. <code>xx</code> and <code>x*x</code> work too. Use <code>-</code> for negatives.</p>';
+}
+function announce() {
+  var live = document.getElementById('live');
+  if (!live) return;
+  var t = S.msg ? S.msg.text
+    : S.phase === 'pick' && !S.lastPick ? 'All four terms are filled in. Now simplify: choose the two terms that can be combined.'
+    : S.phase === 'done' ? (S.shownFinal ? 'Here is the simplified form.' : 'Correct.') : '';
+  live.textContent = '';
+  if (t) setTimeout(function () { live.textContent = t; }, 60);
+}
+function render(user) {
+  var a = S.a, b = S.b, act = S.active, d = act ? def(act) : null;
+  function term(id, html) { return '<span class="t' + (d && d.t.indexOf(id) >= 0 ? ' hl' : '') + '" data-t="' + id + '">' + html + '</span>'; }
+  function sn(n) { return (n < 0 ? '− ' : '+ ') + Math.abs(n); }
+  var h = '<section class="panel"' + (act ? ' data-step="' + act + '"' : '') + '>';
+  h += '<div class="expr-wrap" id="wrap"><svg id="arc" aria-hidden="true"><path id="arcp"/></svg><div class="expr">(' + term('x1', '<i>x</i>') + term('a', sn(a)) + ')(' + term('x2', '<i>x</i>') + term('b', sn(b)) + ')</div></div>';
+  h += '<div class="letters" role="group" aria-label="FOIL steps">' + ORDER.map(function (k) {
+    var st = S.steps[k];
+    return '<button type="button" class="letter' + (act === k ? ' active' : '') + (st.done ? ' done' : '') + '" data-step="' + k + '" data-act="step" data-k="' + k + '" aria-pressed="' + (act === k) + '" aria-label="' + k + ', ' + NAMES[k] + (st.done ? ', done' : '') + '"' + (S.phase !== 'foil' ? ' disabled' : '') + '><b>' + k + '</b><span>' + NAMES[k] + '</span></button>';
+  }).join('') + '</div>';
+  if (S.phase === 'foil') {
+    h += '<div class="work">';
+    if (!act) {
+      var any = ORDER.some(function (k) { return S.steps[k].done; });
+      h += '<p class="prompt">' + (any ? 'Pick the next letter.' : 'Choose <b>F</b> to multiply the First terms. On a keyboard, use the arrow keys to move between letters and press Enter.') + '</p>';
+    } else {
+      var st = S.steps[act];
+      var q = '<strong>' + NAMES[act] + ':</strong> <span class="m">' + (d.l === 'x' ? '<i>x</i>' : d.l) + ' · ' + (d.r === 'x' ? '<i>x</i>' : d.r) + ' =</span>';
+      if (st.done) h += '<p class="prompt">' + q + ' <span class="m">' + signed(d.coef, d.pow) + '</span></p>' + msgHtml();
+      else {
+        h += '<p class="prompt">' + q + '</p>' + inputHtml(NAMES[act] + ' terms multiplied');
+        h += msgHtml(st.misses >= 2 ? '<button type="button" class="btn quiet" data-act="show">Show me</button>' : '');
+        h += triedHtml(st.tried);
+      }
+    }
+    h += '</div>';
+  }
+  h += '</section>';
+
+  h += '<section class="panel"><h2>Your four terms</h2><div class="terms" role="group" aria-label="Your four terms">' + ORDER.map(function (k, i) {
+    var st = S.steps[k], dk = def(k), v = st.done ? (i === 0 ? signed(dk.coef, dk.pow) : joined(dk.coef, dk.pow)) : '';
+    var cls = 'slot' + (st.done ? ' filled' : '');
+    if (S.phase === 'pick') return '<button type="button" class="' + cls + (S.picked.indexOf(k) >= 0 ? ' picked' : '') + '" data-step="' + k + '" data-act="pick" data-k="' + k + '" aria-pressed="' + (S.picked.indexOf(k) >= 0) + '"><small>' + k + '</small><span class="v">' + v + '</span></button>';
+    var like = (S.phase === 'final' || S.phase === 'done') && (k === 'O' || k === 'I');
+    return '<div class="' + cls + (like ? ' like' : '') + '" data-step="' + k + '"><small>' + k + '</small><span class="v">' + v + '</span></div>';
+  }).join('') + '</div>';
+  if (S.phase === 'pick') {
+    h += '<div class="work"><p class="prompt"><b>Simplify.</b> Click the two terms that can be combined. On a keyboard, arrow keys move between terms and Enter selects.</p>' + msgHtml() + triedHtml(S.pairTried) + '</div>';
+  } else if (S.phase === 'final') {
+    h += '<div class="work">' + (S.finalTried.length ? '' : msgHtml()) + '<p class="prompt" style="margin-top:12px">Now write the whole simplified expression.</p>' + inputHtml('Simplified expression');
+    if (S.finalTried.length) h += msgHtml(S.finalMisses >= 2 ? '<button type="button" class="btn quiet" data-act="showfinal">Show me</button>' : '');
+    h += triedHtml(S.finalTried) + (S.lastWrong ? graphView(S.lastWrong) : '') + '</div>';
+  } else if (S.phase === 'done') {
+    h += '<div class="work"><p class="msg good">' + (S.shownFinal ? 'Here is the simplified form.' : 'Correct.') + '</p>' +
+      '<p class="result" id="result" tabindex="-1">(<i>x</i> ' + sn(a) + ')(<i>x</i> ' + sn(b) + ') = ' + poly([a * b, a + b, 1]).replace(/x/g, '<i>x</i>') + '</p>' +
+      graphView(null) + '<div class="row"><button type="button" class="btn primary" data-act="new">New problem</button></div></div>';
+  }
+  h += '</section>';
+  document.getElementById('app').innerHTML = h;
+  Array.prototype.forEach.call(document.querySelectorAll('button:not([disabled])'), function (b) { b.tabIndex = 0; });
+  drawArc();
+  announce();
+  var inp = document.getElementById('ans'), tgt = inp;
+  if (!tgt && user) {
+    var root = document.getElementById('app');
+    if (S.phase === 'foil') { var nx = ORDER.filter(function (k) { return !S.steps[k].done; })[0]; tgt = root.querySelector('.letter[data-k="' + (nx || 'F') + '"]'); }
+    else if (S.phase === 'pick') tgt = root.querySelector('[data-act="pick"][data-k="' + (S.lastPick || 'F') + '"]');
+    else if (S.phase === 'done') tgt = document.getElementById('result');
+  }
+  if (tgt) tgt.focus();
+}
+function fmtn(n) { return (n < 0 ? '−' : '') + Math.abs(n); }
+function niceStep(r) { var raw = r / 6, p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), m = raw / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
+function asciiEqs() {
+  var a = S.a, b = S.b, s = a + b, p = a * b;
+  function fa(n) { return '(x' + (n < 0 ? '-' : '+') + Math.abs(n) + ')'; }
+  return 'y=' + fa(a) + fa(b) + '\ny=x^2' + (s ? (s < 0 ? '-' : '+') + (Math.abs(s) === 1 ? '' : Math.abs(s)) + 'x' : '') + (p < 0 ? '-' : '+') + Math.abs(p);
+}
+function graphView(w) {
+  var a = S.a, b = S.b, s = a + b, p = a * b, r1 = -a, r2 = -b;
+  var f = function (x) { return (x + a) * (x + b); };
+  var g = w ? function (x) { return w[2] * x * x + w[1] * x + w[0]; } : function (x) { return x * x + s * x + p; };
+  var x0 = Math.min(r1, r2, 0) - 3, x1 = Math.max(r1, r2, 0) + 3;
+  var y0 = Math.min(f(-s / 2), 0), y1 = Math.max(f(x0), f(x1), 0), pad = (y1 - y0) * 0.1; y0 -= pad; y1 += pad;
+  var W = 600, H = 320, M = 10;
+  var X = function (x) { return M + (x - x0) / (x1 - x0) * (W - 2 * M); }, Y = function (y) { return H - M - (y - y0) / (y1 - y0) * (H - 2 * M); };
+  function path(fn) { var d = ''; for (var i = 0; i <= 120; i++) { var x = x0 + (x1 - x0) * i / 120; d += (i ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Math.max(-2000, Math.min(2000, Y(fn(x)))).toFixed(1); } return d; }
+  var o = '<line class="ax" x1="0" x2="' + W + '" y1="' + Y(0) + '" y2="' + Y(0) + '"/><line class="ax" y1="0" y2="' + H + '" x1="' + X(0) + '" x2="' + X(0) + '"/>';
+  var sx = niceStep(x1 - x0), sy = niceStep(y1 - y0), k, below = Y(0) + 20 < H;
+  for (k = Math.ceil(x0 / sx) * sx; k <= x1; k += sx) { if (k === 0 || (!w && (k === r1 || k === r2))) continue; o += '<line class="ax" x1="' + X(k) + '" x2="' + X(k) + '" y1="' + (Y(0) - 4) + '" y2="' + (Y(0) + 4) + '"/><text text-anchor="middle" x="' + X(k) + '" y="' + (Y(0) + (below ? 17 : -9)) + '">' + fmtn(k) + '</text>'; }
+  var leftOk = X(0) > 40;
+  for (k = Math.ceil(y0 / sy) * sy; k <= y1; k += sy) { if (k === 0 || (!w && Math.abs(k - p) < sy * 0.4)) continue; o += '<line class="ax" y1="' + Y(k) + '" y2="' + Y(k) + '" x1="' + (X(0) - 4) + '" x2="' + (X(0) + 4) + '"/><text text-anchor="' + (leftOk ? 'end' : 'start') + '" x="' + (X(0) + (leftOk ? -8 : 8)) + '" y="' + (Y(k) + 4) + '">' + fmtn(k) + '</text>'; }
+  o += '<path class="band" d="' + path(f) + '"/><path class="thin' + (w ? ' wrong' : '') + '" d="' + path(g) + '"/>';
+  if (!w) {
+    (r1 === r2 ? [r1] : [r1, r2]).forEach(function (r) { o += '<circle r="5" cx="' + X(r) + '" cy="' + Y(0) + '"/><text class="pt" text-anchor="middle" x="' + X(r) + '" y="' + (Y(0) + (below ? 19 : -11)) + '">x = ' + fmtn(r) + '</text>'; });
+    var right = X(0) < W - 90;
+    o += '<circle r="5" cx="' + X(0) + '" cy="' + Y(p) + '"/><text class="pt" text-anchor="' + (right ? 'start' : 'end') + '" x="' + (X(0) + (right ? 10 : -10)) + '" y="' + (Y(p) + (p < 0 ? 16 : -8)) + '">(0, ' + fmtn(p) + ')</text>';
+  }
+  function sn(n) { return (n < 0 ? '− ' : '+ ') + Math.abs(n); }
+  var it = function (t) { return t.replace(/x/g, '<i>x</i>'); };
+  return '<div class="graph"' + (w ? ' style="margin-top:16px"' : '') + '><h3>' + (w ? 'Your answer next to the original' : 'Two ways to write it, one curve') + '</h3><div class="legend"><span><i class="sw-band"></i><span class="m">y = ' + it('(x ' + sn(a) + ')(x ' + sn(b) + ')') + '</span></span><span><i class="sw-thin' + (w ? ' wrong' : '') + '"></i><span class="m">' + (w ? 'your answer: ' : '') + 'y = ' + it(poly(w || [p, s, 1])) + '</span></span></div>' +
+    '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + (w ? 'Graph of the original product and your answer. The two curves do not match.' : 'Graph of the factored form and the simplified form. The two curves overlap exactly.') + '">' + o + '</svg>' +
+    (w ? '<p>If your answer equalled the original, the red line would sit on the blue band everywhere. Where it leaves the band, the two give different values.</p></div>'
+      : '<p>The thin line sits exactly on top of the thick band, so both forms give the same y for every x. The curve crosses the y-axis at the Last term.</p>' +
+        '<p class="row"><button type="button" class="btn quiet" data-act="copy">Copy both equations</button><span>then paste them into <a href="https://www.desmos.com/calculator" target="_blank" rel="noopener">Desmos</a> to explore.</span></p></div>');
+}
+function drawArc() {
+  var wrap = document.getElementById('wrap'), path = document.getElementById('arcp');
+  if (!wrap || !path) return;
+  if (!S.active) { path.setAttribute('d', ''); return; }
+  var d = def(S.active), w = wrap.getBoundingClientRect();
+  var r1 = wrap.querySelector('[data-t="' + d.t[0] + '"]').getBoundingClientRect();
+  var r2 = wrap.querySelector('[data-t="' + d.t[1] + '"]').getBoundingClientRect();
+  var above = d.t[0] === 'x1';
+  var x1 = r1.left + r1.width / 2 - w.left, x2 = r2.left + r2.width / 2 - w.left;
+  var y = (above ? r1.top - 5 : r1.bottom + 5) - w.top, cy = y + (above ? -42 : 42);
+  path.setAttribute('d', 'M' + x1.toFixed(1) + ' ' + y.toFixed(1) + ' Q' + ((x1 + x2) / 2).toFixed(1) + ' ' + cy.toFixed(1) + ' ' + x2.toFixed(1) + ' ' + y.toFixed(1));
+}
+
+if (typeof document !== 'undefined') {
+  var app = document.getElementById('app');
+  app.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var act = el.getAttribute('data-act'), k = el.getAttribute('data-k');
+    if (act === 'sq') {
+      var inp = document.getElementById('ans'), s = inp.selectionStart == null ? inp.value.length : inp.selectionStart, en = inp.selectionEnd == null ? s : inp.selectionEnd;
+      var ins = /x$/i.test(inp.value.slice(0, s)) ? '²' : 'x²';
+      inp.value = inp.value.slice(0, s) + ins + inp.value.slice(en);
+      inp.focus(); inp.setSelectionRange(s + ins.length, s + ins.length);
+      return;
+    }
+    if (act === 'copy') {
+      var done = function (ok) { el.textContent = ok ? 'Copied' : "Couldn't copy: " + asciiEqs().replace('\n', '  and  '); };
+      try { navigator.clipboard.writeText(asciiEqs()).then(function () { done(true); }, function () { done(false); }); } catch (err) { done(false); }
+      return;
+    }
+    if (act === 'step') { S.active = k; S.msg = null; }
+    else if (act === 'pick') pick(k);
+    else if (act === 'show') {
+      S.steps[S.active].done = true;
+      var left = ORDER.filter(function (x) { return !S.steps[x].done; });
+      if (left.length) S.msg = { kind: 'info', text: 'Here it is. Next, click ' + left[0] + '.' };
+      else { S.phase = 'pick'; S.active = null; S.msg = null; }
+    }
+    else if (act === 'showfinal') { S.phase = 'done'; S.shownFinal = true; S.msg = null; }
+    else if (act === 'new') { newProblem(true); return; }
+    render(true);
+  });
+  app.addEventListener('keydown', function (e) {
+    var d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    var el = e.target.closest ? e.target.closest('.letter, button.slot') : null;
+    if (!d || !el) return;
+    var items = Array.prototype.slice.call(el.parentNode.querySelectorAll('button:not([disabled])'));
+    var n = items[(items.indexOf(el) + d + items.length) % items.length];
+    if (n) { e.preventDefault(); n.focus(); }
+  });
+  app.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.id !== 'ans' || t.value.indexOf('^2') < 0) return;
+    var pos = t.selectionStart == null ? t.value.length : t.selectionStart;
+    var before = (t.value.slice(0, pos).match(/\^2/g) || []).length;
+    t.value = t.value.replace(/\^2/g, '²');
+    t.setSelectionRange(pos - before, pos - before);
+  });
+  app.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = document.getElementById('ans').value;
+    if (S.phase === 'foil') checkStep(v); else checkFinal(v);
+    var keep = S.msg && S.msg.kind === 'bad' && parse(v).err;
+    render(true);
+    if (keep) { var inp = document.getElementById('ans'); if (inp) inp.value = v; }
+  });
+  document.getElementById('new').addEventListener('click', function () { newProblem(true); });
+  window.addEventListener('resize', drawArc);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawArc);
+  newProblem(true);
+}
+</script>
+</body>
+</html>
