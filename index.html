@@ -137,6 +137,7 @@ footer p { margin: 0 0 8px; max-width: 65ch; }
 footer a { color: var(--f); }
 .graph .cap { color: var(--ink); font-weight: 500; }
 kbd { display: inline-block; font: 600 13px/1.5 var(--font-ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 5px; padding: 0 7px; margin: 0 1px; }
+.eq { white-space: nowrap; }
 #copied { color: var(--good); font-weight: 600; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
@@ -375,8 +376,8 @@ function asciiEqs() {
 function pasteHint() {
   var touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   var mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
-  if (touch) return 'In Desmos, press and hold the first empty line, then tap Paste. Both curves appear.';
-  return 'In Desmos, click the first empty line and press the keys <kbd>' + (mac ? 'command' : 'Ctrl') + '</kbd> + <kbd>v</kbd> to paste. Both curves appear.';
+  if (touch) { var eq = asciiEqs().split('\n'); return 'Tap the graph to open Desmos, then type these two lines there: <span class="m eq">' + eq[0] + '</span> and <span class="m eq">' + eq[1] + '</span>'; }
+  return 'Click the graph to copy the equations and open Desmos. In Desmos, click the first empty line and press the keys <kbd>' + (mac ? 'command' : 'Ctrl') + '</kbd> + <kbd>v</kbd> to paste. Both curves appear.';
 }
 function graphView(w) {
   var a = S.a, b = S.b, s = a + b, p = a * b, r1 = -a, r2 = -b;
@@ -405,7 +406,7 @@ function graphView(w) {
     (w ? '' : '<a class="glink" href="https://www.desmos.com/calculator" target="_blank" rel="noopener" data-act="desmos" title="Click to copy the equations and open Desmos" aria-label="Graph of the factored form and the simplified form. The two curves overlap exactly. Activate to copy both equations and open Desmos in a new tab.">') +
     '<svg viewBox="0 0 ' + W + ' ' + H + '"' + (w ? ' role="img" aria-label="Graph of the original product and your answer. The two curves do not match."' : ' aria-hidden="true"') + '>' + o + '</svg>' + (w ? '' : '</a>') +
     (w ? '<p>If your answer equalled the original, the red line would sit on the blue band everywhere. Where it leaves the band, the two give different values.</p></div>'
-      : '<p class="cap">Click the graph to copy the equations and open Desmos. ' + pasteHint() + ' <span id="copied"></span></p></div>');
+      : '<p class="cap">' + pasteHint() + ' <span id="copied"></span></p></div>');
 }
 function drawArc() {
   var wrap = document.getElementById('wrap'), path = document.getElementById('arcp');
