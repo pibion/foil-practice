@@ -154,7 +154,8 @@ kbd { display: inline-block; font: 600 0.8125rem/1.5 var(--font-ui); color: var(
 .box td small { position: absolute; top: 0.1rem; left: 0.35rem; font: 700 0.7rem var(--font-ui); color: var(--step); }
 .q { font-size: 1.0625rem; margin: 0 0 0.6rem; }
 .opts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.opt:hover { border-color: var(--accent); }
+.opt:disabled { opacity: 0.55; text-decoration: line-through; cursor: default; }
+.opt:hover:not(:disabled) { border-color: var(--accent); }
 .opt:focus { outline: 3px solid var(--f); outline-offset: 2px; }
 .skip { margin: 0.75rem 0 0; }
 .note { margin: 0 0 0.9rem; padding: 0.6rem 0.8rem; border-left: 3px solid var(--good); background: color-mix(in srgb, var(--good) 8%, var(--surface)); border-radius: 0 0.5rem 0.5rem 0; }
@@ -502,18 +503,18 @@ function makeOptions() {
   seen[right] = 1;
   [[a, b], [p, p], [s, s], [-p, -p], [-s, -s], [p + 1, p + 1]].forEach(function (c) {
     var k = rootsLabel(c);
-    if (!seen[k] && xs.length < 3) { seen[k] = 1; xs.push({ label: k, ok: false }); }
+    if (!seen[k] && xs.length < 3) { seen[k] = 1; xs.push({ label: k, ok: false, vals: c }); }
   });
   var ys = [{ label: 'y = ' + fmtn(p), ok: true }], seenY = {};
   seenY[p] = 1;
   [s, -p, a, b, -s, p + 1].forEach(function (c) {
-    if (!seenY[c] && ys.length < 3) { seenY[c] = 1; ys.push({ label: 'y = ' + fmtn(c), ok: false }); }
+    if (!seenY[c] && ys.length < 3) { seenY[c] = 1; ys.push({ label: 'y = ' + fmtn(c), ok: false, val: c }); }
   });
   S.optsX = shuffle(xs); S.optsY = shuffle(ys);
 }
 function optBtns(q, list) {
   return '<div class="opts" role="group" aria-label="Your prediction">' + list.map(function (o, i) {
-    return '<button type="button" class="btn opt" data-act="pred" data-q="' + q + '" data-v="' + (o.v != null ? o.v : i) + '">' + o.label + '</button>';
+    return '<button type="button" class="btn opt" data-act="pred" data-q="' + q + '" data-v="' + (o.v != null ? o.v : i) + '"' + (o.tried ? ' disabled' : '') + '>' + o.label + '</button>';
   }).join('') + '</div>';
 }
 function predHtml(q) {
@@ -537,7 +538,22 @@ function predict(q, v) {
     return;
   }
   var list = q === 'gx' ? S.optsX : S.optsY;
-  ok = !!(list[+v] && list[+v].ok);
+  var o = list[+v];
+  if (!o) return;
+  ok = !!o.ok;
+  if (!ok && q === 'gx') {
+    var bad = o.vals.filter(function (x) { return x !== -a && x !== -b; })[0], u = bad + a, w = bad + b;
+    o.tried = true;
+    if (bad === undefined) { S.msg = { kind: 'bad', text: 'Not quite. x = ' + fmtn(o.vals[0]) + ' does make it 0, but so does another value of x. Find both and try again.' }; return; }
+    S.msg = { kind: 'bad', text: 'Not quite. Try x = ' + fmtn(bad) + ': (' + fmtn(bad) + ' ' + sgn(a) + ')(' + fmtn(bad) + ' ' + sgn(b) + ') = (' + fmtn(u) + ')(' + fmtn(w) + ') = ' + fmtn(u * w) + ', which is not 0. The curve crosses the x-axis only where y = 0. Try again.' };
+    return;
+  }
+  if (!ok) {
+    o.tried = true;
+    var plug = '0²' + (s ? ' ' + (s < 0 ? '− ' : '+ ') + (Math.abs(s) === 1 ? '' : Math.abs(s) + ' · ') + '0' : '') + ' ' + sgn(p);
+    S.msg = { kind: 'bad', text: 'Not quite. On the y-axis, x = 0. Putting x = 0 into ' + poly([p, s, 1]) + ' gives ' + plug + ', which is not ' + fmtn(o.val) + '. Work it out and try again.' };
+    return;
+  }
   if (q === 'gx') {
     S.pred.gx = 'done';
     S.msg = { kind: ok ? 'good' : 'bad', text: (ok ? 'Yes. ' : 'Not quite. ') + 'The curve crosses the x-axis where y = 0. That happens when ' + (a === b ? 'x ' + sgn(a) + ' = 0' : 'x ' + sgn(a) + ' = 0 or x ' + sgn(b) + ' = 0') + ', so at ' + rootsLabel([-a, -b]) + '.' };
@@ -641,7 +657,7 @@ function render(user) {
   announce();
   var inp = document.getElementById('fs') || document.getElementById('ans') || document.getElementById('fm'), tgt = inp;
   if (!tgt && user) {
-    var root = document.getElementById('app'), pq = root.querySelector('.opt');
+    var root = document.getElementById('app'), pq = root.querySelector('.opt:not([disabled])');
     if (pq && (S.phase !== 'done' || S.justPred)) tgt = pq;
     else if (S.phase === 'foil') { var nx = ORDER.filter(function (k) { return !S.steps[k].done; })[0]; tgt = root.querySelector('.letter[data-k="' + (nx || 'F') + '"]'); }
     else if (S.phase === 'pick') tgt = root.querySelector('[data-act="pick"][data-k="' + (S.lastPick || 'F') + '"]');
