@@ -393,17 +393,35 @@ function checkPair(mRaw, nRaw) {
   if (m === null || n === null) { S.msg = { kind: 'bad', text: 'Enter two whole numbers, like 3 and -7.' }; return; }
   if (m * n !== p) { f.miss++; S.missed = true; S.msg = { kind: 'bad', text: fmtn(m) + ' × ' + fmtn(n) + ' = ' + fmtn(m * n) + ', not ' + fmtn(p) + '.' }; return; }
   if (f.pairs.some(function (r) { return (r.m === m && r.n === n) || (r.m === n && r.n === m); })) { S.msg = { kind: 'bad', text: 'You already listed that pair.' }; return; }
-  f.pairs.push({ m: m, n: n, sum: null });
-  S.msg = { kind: 'good', text: 'Yes, ' + fmtn(m) + ' × ' + fmtn(n) + ' = ' + fmtn(p) + '. Now add them.' };
+  f.pairs.push({ m: m, n: n });
+  S.msg = { kind: 'good', text: 'Yes, ' + fmtn(m) + ' × ' + fmtn(n) + ' = ' + fmtn(p) + '. Now test this pair.' };
 }
-function checkSum(raw) {
-  var v = toInt(raw), f = S.f, s = S.a + S.b, row = f.pairs.filter(function (r) { return r.sum == null; })[0];
+function checkExpand(raw) {
+  var f = S.f, row = f.pairs.filter(function (r) { return !r.exp; })[0];
   if (!row) return;
-  if (v === null) { S.msg = { kind: 'bad', text: 'Enter a whole number.' }; return; }
-  if (v !== row.m + row.n) { f.miss++; S.missed = true; S.msg = { kind: 'bad', text: 'Not quite. Add ' + fmtn(row.m) + ' and ' + fmtn(row.n) + ' again.' }; return; }
-  row.sum = v;
-  if (v === s) { f.found = true; S.msg = { kind: 'good', text: 'That is the pair: it multiplies to ' + fmtn(S.a * S.b) + ' and adds to ' + fmtn(s) + '.' }; }
-  else S.msg = { kind: 'info', text: 'That pair adds to ' + fmtn(v) + ', but you need ' + fmtn(s) + '. Try another pair.' };
+  var p = parse(raw), want = [row.m * row.n, row.m + row.n, 1];
+  if (p.err) { S.msg = { kind: 'bad', text: readErr(p.err) }; return; }
+  var eq = !p.other && p.c[0] === want[0] && p.c[1] === want[1] && p.c[2] === want[2];
+  if (eq && p.n1 > 1) { S.msg = { kind: 'bad', text: "That's equal, but combine the x terms into one before you compare." }; return; }
+  if (!eq) {
+    f.miss++; S.missed = true;
+    var text = 'Not quite. Use FOIL on these two factors.';
+    if (!p.other && p.c[2] === 1 && p.c[0] === want[0]) text = 'The x² and the number are right. Add the Outer and Inner products again.';
+    else if (!p.other && p.c[2] === 1 && p.c[1] === want[1]) text = 'The x² and the x term are right. Check the Last product.';
+    S.msg = { kind: 'bad', text: text };
+    return;
+  }
+  row.exp = true;
+  S.msg = { kind: 'good', text: 'Yes, that is what this pair gives. Does it match?' };
+}
+function judge(v) {
+  var f = S.f, s = S.a + S.b, row = f.pairs.filter(function (r) { return r.exp && !r.judged; })[0];
+  if (!row) return;
+  var match = row.m + row.n === s;
+  if ((v === 'yes') !== match) { f.miss++; S.missed = true; S.msg = { kind: 'bad', text: 'Look again. Compare the x terms.' }; return; }
+  row.judged = true; row.match = match;
+  if (match) { f.found = true; S.msg = { kind: 'good', text: 'Right, it matches. That is the pair.' }; }
+  else S.msg = { kind: 'info', text: 'Right, the x term is ' + (row.m + row.n === 0 ? 'missing' : signed(row.m + row.n, 1)) + ', not ' + (s === 0 ? 'missing' : signed(s, 1)) + '. Try another pair.' };
 }
 function checkFactored(raw) {
   var t = String(raw).toLowerCase().replace(/\s+/g, '').replace(/[−–—]/g, '-').replace(/²/g, '^2').replace(/[·×*]/g, '');
@@ -433,15 +451,23 @@ function factorHtml() {
   if (S.phase === 'done') return h + doneHtml(expr + ' = ' + factoredHtml()) + '</section>';
   h += '<div class="work">';
   if (S.level === 1) {
-    h += '<p class="prompt">Find two numbers that multiply to <b>' + fmtn(p) + '</b> and add to <b>' + fmtn(s) + '</b>. List pairs that multiply to ' + fmtn(p) + ', then test what each pair adds to.</p>';
+    h += '<p class="prompt">Find two numbers that multiply to <b>' + fmtn(p) + '</b> and add to <b>' + fmtn(s) + '</b>. List pairs that multiply to ' + fmtn(p) + ', then multiply each pair out to test it.</p>';
+    var it = function (t) { return t.replace(/x/g, '<i>x</i>'); };
+    var fx = function (r) { return r.m === r.n ? '(x ' + sgn(r.m) + ')(x ' + sgn(r.n) + ')' : '(x ' + sgn(r.m) + ')(x ' + sgn(r.n) + ')'; };
     if (f.pairs.length) {
-      h += '<table class="pairs"><thead><tr><th scope="col">Pair</th><th scope="col">Multiply to</th><th scope="col">Add to</th></tr></thead><tbody>' + f.pairs.map(function (r) {
-        var win = r.sum === s;
-        return '<tr' + (win ? ' class="win"' : '') + '><td>' + fmtn(r.m) + ' and ' + fmtn(r.n) + '</td><td>' + fmtn(p) + '</td><td>' +
-          (r.sum == null ? '<form class="ans" data-form="sum" autocomplete="off"><input id="fs" class="num" type="text" aria-label="' + fmtn(r.m) + ' plus ' + fmtn(r.n) + '"><button type="submit" class="btn primary">Check</button></form>' : fmtn(r.sum) + (win ? ' ✓' : '')) + '</td></tr>';
+      h += '<table class="pairs"><thead><tr><th scope="col">Pair</th><th scope="col">Multiplied out</th><th scope="col">Match?</th></tr></thead><tbody>' + f.pairs.map(function (r) {
+        return '<tr' + (r.match ? ' class="win"' : '') + '><td>' + fmtn(r.m) + ' and ' + fmtn(r.n) + '</td><td>' + (r.exp ? it(poly([r.m * r.n, r.m + r.n, 1])) : '…') + '</td><td>' + (r.judged ? (r.match ? 'Yes ✓' : 'No') : '…') + '</td></tr>';
       }).join('') + '</tbody></table>';
     }
-    var pending = f.pairs.some(function (r) { return r.sum == null; });
+    var cur = f.pairs.filter(function (r) { return !r.judged; })[0], pending = !!cur;
+    if (cur && !cur.exp) {
+      h += '<p class="prompt">Multiply out <span class="m">' + it(fx(cur)) + '</span> to test this pair.</p>' +
+        '<form class="ans" data-form="expand" autocomplete="off"><input id="fs" type="text" aria-label="' + fx(cur) + ' multiplied out" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+        '<button type="button" class="btn sq" tabindex="0" data-act="sq" aria-label="Insert squared">x²</button><button type="submit" class="btn primary">Check</button></form>';
+    } else if (cur) {
+      h += '<p class="q">Does <span class="m">' + it(poly([cur.m * cur.n, cur.m + cur.n, 1])) + '</span> match <span class="m">' + expr + '</span>?</p>' +
+        '<div class="opts" role="group" aria-label="Does it match?"><button type="button" class="btn opt" data-act="judge" data-v="yes">Yes, it matches</button><button type="button" class="btn opt" data-act="judge" data-v="no">No, try another pair</button></div>';
+    }
     if (!f.found && !pending) {
       h += '<form class="ans" data-form="pair" autocomplete="off"><input id="fm" class="num" type="text" aria-label="First number"><span class="m" aria-hidden="true">×</span><input id="fn" class="num" type="text" aria-label="Second number"><button type="submit" class="btn primary">Add pair</button></form>' +
         '<p class="hint">Use <code>-</code> for negatives, and remember to try both signs.</p>';
@@ -729,7 +755,7 @@ if (typeof document !== 'undefined') {
     if (!el) return;
     var act = el.getAttribute('data-act'), k = el.getAttribute('data-k');
     if (act === 'sq') {
-      var inp = document.getElementById('ans'), s = inp.selectionStart == null ? inp.value.length : inp.selectionStart, en = inp.selectionEnd == null ? s : inp.selectionEnd;
+      var inp = document.getElementById('ans') || document.getElementById('fs'), s = inp.selectionStart == null ? inp.value.length : inp.selectionStart, en = inp.selectionEnd == null ? s : inp.selectionEnd;
       var ins = /x$/i.test(inp.value.slice(0, s)) ? '²' : 'x²';
       var head = tidy(inp.value.slice(0, s) + ins);
       inp.value = tidy(inp.value.slice(0, s) + ins + inp.value.slice(en));
@@ -754,7 +780,8 @@ if (typeof document !== 'undefined') {
       if (calc) { calc.updateSettings({ expressions: big, keypad: big, settingsMenu: big }); if (calc.resize) calc.resize(); }
       return;
     }
-    if (act === 'pred') { predict(el.getAttribute('data-q'), el.getAttribute('data-v')); S.justPred = true; }
+    if (act === 'judge') { judge(el.getAttribute('data-v')); S.justPred = true; }
+    else if (act === 'pred') { predict(el.getAttribute('data-q'), el.getAttribute('data-v')); S.justPred = true; }
     else if (act === 'step') { S.active = k; S.msg = null; }
     else if (act === 'pick') pick(k);
     else if (act === 'show') {
@@ -771,8 +798,9 @@ if (typeof document !== 'undefined') {
     else if (act === 'showpair') {
       S.missed = true;
       var hit = S.f.pairs.filter(function (r) { return (r.m === S.a && r.n === S.b) || (r.m === S.b && r.n === S.a); })[0];
-      if (hit) hit.sum = S.a + S.b; else S.f.pairs.push({ m: S.a, n: S.b, sum: S.a + S.b });
-      S.f.pairs = S.f.pairs.filter(function (r) { return r.sum != null; });
+      if (!hit) { hit = { m: S.a, n: S.b }; S.f.pairs.push(hit); }
+      hit.exp = true; hit.judged = true; hit.match = true;
+      S.f.pairs = S.f.pairs.filter(function (r) { return r.judged; });
       S.f.found = true; S.msg = { kind: 'info', text: 'Here is the pair that works.' };
     }
     else if (act === 'steps') { var gs = G[G.mode]; gs.level = 1; gs.clean = 0; gs.rough = 0; newProblem(true); return; }
@@ -789,7 +817,7 @@ if (typeof document !== 'undefined') {
   });
   var tidyInput = function (e) {
     var t = e.target;
-    if (t.id !== 'ans' || e.isComposing) return;
+    if ((t.id !== 'ans' && t.id !== 'fs') || e.isComposing) return;
     var next = tidy(t.value);
     if (next === t.value) return;
     var pos = t.selectionStart == null ? t.value.length : t.selectionStart;
@@ -804,7 +832,7 @@ if (typeof document !== 'undefined') {
     e.preventDefault();
     var form = e.target.getAttribute('data-form'), val = function (id) { var x = document.getElementById(id); return x ? x.value : ''; };
     if (form === 'pair') { checkPair(val('fm'), val('fn')); render(true); return; }
-    if (form === 'sum') { checkSum(val('fs')); render(true); return; }
+    if (form === 'expand') { var ev = val('fs'); checkExpand(ev); render(true); var ei = document.getElementById('fs'); if (ei && S.msg && S.msg.kind === 'bad' && parse(ev).err) ei.value = ev; return; }
     var v = val('ans');
     if (form === 'factored') { checkFactored(v); render(true); if (S.msg && /^Write it like/.test(S.msg.text)) { var fi = document.getElementById('ans'); if (fi) fi.value = v; } return; }
     if (S.phase === 'foil') checkStep(v); else if (S.phase === 'four') checkFour(v); else checkFinal(v);

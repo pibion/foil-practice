@@ -16,7 +16,7 @@ Wrong answers get a short nudge and are kept in an "already tried" list. A "Show
 
 ## Factor mode
 
-Switch to **Factor** to go the other way. Given something like x² + 4x − 21, list pairs of numbers that multiply to the constant term, test what each pair adds to, and write the factored form once a pair matches the x term.
+Switch to **Factor** to go the other way. Given something like x² + 4x − 21, list pairs of numbers that multiply to the constant term, multiply each pair out with FOIL to test it, and write the factored form once a pair matches.
 
 ## Levels
 
