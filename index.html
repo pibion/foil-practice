@@ -167,6 +167,9 @@ form.ans input.inC { border-color: var(--o); color: var(--o); }
 .dline { font-size: 1.25rem; }
 .pieces { position: relative; display: grid; grid-template-columns: auto auto auto auto; justify-content: center; align-items: center; gap: 0.3rem clamp(0.25rem, 1.5vw, 0.6rem); padding-top: 2.4rem; font-size: clamp(0.9rem, 4.3vw, 1.3rem); }
 .pieces .ptop { white-space: nowrap; }
+form.ans.pieces { display: grid; padding-top: 0.2rem; }
+form.ans.pieces input.num { flex: none; width: clamp(2.3rem, 12.5vw, 3.6rem); font-size: clamp(0.95rem, 4.3vw, 1.15rem); padding: 0.25rem 0.2rem; text-align: center; margin-right: 0.15em; vertical-align: middle; }
+.pchk.wide { grid-column: 1 / -1; margin-top: 0.35rem; }
 .pieces .t { padding: 0 0.12em; }
 .pieces .ptop, .pieces .parrow, .pieces .pbot { text-align: center; }
 .parrow { color: var(--muted); font-size: 1rem; line-height: 1; }
@@ -637,8 +640,10 @@ function distWorkHtml() {
   var p1 = '<span class="cB"><i>x</i></span>' + blk(), p2 = '<span class="cC">' + Math.abs(b) + '</span>' + blk(), join = b < 0 ? ' − ' : ' + ';
   if (z.stage === 'split') {
     h += '<p class="prompt">Multiply <span class="m">' + blk() + '</span> by each term of the other factor. What goes in the blanks?</p>' +
-      '<form class="ans dline" data-form="split" autocomplete="off"><span class="m">=</span><input id="d1" class="num inB" type="text" aria-label="First blank" autocapitalize="off" autocorrect="off" spellcheck="false"><span class="m">' + blk() + ' +</span>' +
-      '<input id="d2" class="num inC" type="text" aria-label="Second blank" autocapitalize="off" autocorrect="off" spellcheck="false"><span class="m">' + blk() + '</span><button type="submit" class="btn primary">Check</button></form>' +
+      '<form class="ans pieces split" data-form="split" autocomplete="off"><span class="m pjoin">=</span>' +
+      '<div class="ptop m"><input id="d1" class="num inB" type="text" aria-label="First blank" autocapitalize="off" autocorrect="off" spellcheck="false">' + blk() + '</div><span class="m pjoin">+</span>' +
+      '<div class="ptop m"><input id="d2" class="num inC" type="text" aria-label="Second blank" autocapitalize="off" autocorrect="off" spellcheck="false">' + blk() + '</div>' +
+      '<div class="pchk wide"><button type="submit" class="btn primary small">Check</button></div></form>' +
       '<p class="hint">Use <code>-</code> for negatives.</p>' + msgHtml(z.miss >= 2 ? '<button type="button" class="btn quiet" data-act="showsplit">Show me</button>' : '');
     return h + '</div>';
   }
