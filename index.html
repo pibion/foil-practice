@@ -228,7 +228,7 @@ form.ans input.num { flex: 0 1 4.5rem; width: 4.5rem; }
 <script>
 var ORDER = ['F', 'O', 'I', 'L'];
 var NAMES = { F: 'First', O: 'Outer', I: 'Inner', L: 'Last' };
-var S = {}, focusPiece = null;
+var S = {}, focusPiece = null, focusBlank = 'd1';
 var G = { mode: 'foil', method: 'foil', foil: { level: 1, clean: 0, rough: 0, max: 3 }, factor: { level: 1, clean: 0, rough: 0, max: 2 } };
 
 function rnd() { var n = 1 + Math.floor(Math.random() * 12); return Math.random() < 0.5 ? -n : n; }
@@ -308,7 +308,7 @@ function newProblem(user, keep) {
   if (kind < 0.25) S.b = S.a; else if (kind < 0.375) S.b = -S.a;
   if (keep && ka) { S.a = ka; S.b = kb; }
   S.dz = { stage: 'split', miss: 0, done: { p1: false, p2: false }, pm: { p1: 0, p2: 0 }, tried: [] };
-  focusPiece = null;
+  focusPiece = null; focusBlank = 'd1';
   S.pred = { L: Math.random() < 0.5 ? 'skip' : null, X: Math.random() < 0.5 ? 'skip' : null, gx: null, gy: null };
   makeOptions();
   S.level = G[G.mode].level; S.fourTried = []; S.fourMisses = 0;
@@ -411,8 +411,7 @@ function levelNoteHtml() {
 function doneHtml(resultHtml) {
   return '<div class="work"><p class="msg good">' + (S.shownFinal ? 'Here is the answer.' : 'Correct.') + '</p>' +
     '<p class="result" id="result" tabindex="-1">' + resultHtml + '</p>' + noteHtml() + levelNoteHtml() +
-    (S.pred.gx && S.pred.gy ? msgHtml() + graphView(null) : predHtml(S.pred.gx ? 'gy' : 'gx')) +
-    '<div class="row"><button type="button" class="btn primary" data-act="new">New problem</button></div></div>';
+    (S.pred.gx && S.pred.gy ? msgHtml() + graphView(null) + '<div class="row"><button type="button" class="btn primary" data-act="new">New problem</button></div>' : predHtml(S.pred.gx ? 'gy' : 'gx')) + '</div>';
 }
 function checkFour(raw) {
   var p = parse(raw), want = [S.a * S.b, S.a + S.b, 1];
@@ -789,8 +788,7 @@ function render(user) {
   } else if (S.phase === 'done') {
     h += '<div class="work"><p class="msg good">' + (S.shownFinal ? 'Here is the simplified form.' : 'Correct.') + '</p>' +
       '<p class="result" id="result" tabindex="-1">(<i>x</i> ' + sn(a) + ')(<i>x</i> ' + sn(b) + ') = ' + poly([a * b, a + b, 1]).replace(/x/g, '<i>x</i>') + '</p>' +
-      noteHtml() + levelNoteHtml() + (S.pred.gx && S.pred.gy ? msgHtml() + graphView(null) : predHtml(S.pred.gx ? 'gy' : 'gx')) +
-      '<div class="row"><button type="button" class="btn primary" data-act="new">New problem</button></div></div>';
+      noteHtml() + levelNoteHtml() + (S.pred.gx && S.pred.gy ? msgHtml() + graphView(null) + '<div class="row"><button type="button" class="btn primary" data-act="new">New problem</button></div>' : predHtml(S.pred.gx ? 'gy' : 'gx')) + '</div>';
   }
   h += '</section>';
   }
@@ -906,13 +904,13 @@ function drawArc() {
   var meth = S.level === 1 ? G.method : 'none';
   if (meth === 'dist' && S.phase === 'foil' && S.dz.stage === 'split') {
     var wr = wrap.getBoundingClientRect(), from = wrap.querySelector('[data-t="blk"]').getBoundingClientRect(), dd = '';
-    ['x2', 'b'].forEach(function (id, i) {
-      var to = wrap.querySelector('[data-t="' + id + '"]').getBoundingClientRect();
-      var ax = from.left + from.width / 2 - wr.left, bx = to.left + to.width / 2 - wr.left, y0 = from.top - 5 - wr.top;
-      dd += 'M' + ax.toFixed(1) + ' ' + y0.toFixed(1) + ' Q' + ((ax + bx) / 2).toFixed(1) + ' ' + (y0 - 30 - 14 * i).toFixed(1) + ' ' + bx.toFixed(1) + ' ' + y0.toFixed(1);
-    });
+    var second = focusBlank === 'd2', to = wrap.querySelector('[data-t="' + (second ? 'b' : 'x2') + '"]').getBoundingClientRect();
+    var ax = from.left + from.width / 2 - wr.left, bx = to.left + to.width / 2 - wr.left, y0 = from.top - 5 - wr.top;
+    dd = 'M' + ax.toFixed(1) + ' ' + y0.toFixed(1) + ' Q' + ((ax + bx) / 2).toFixed(1) + ' ' + (y0 - 36).toFixed(1) + ' ' + bx.toFixed(1) + ' ' + y0.toFixed(1);
+    path.style.stroke = second ? 'var(--o)' : 'var(--f)';
     path.setAttribute('d', dd); return;
   }
+  path.style.stroke = '';
   if (!S.active || meth !== 'foil') { path.setAttribute('d', ''); return; }
   var d = def(S.active), w = wrap.getBoundingClientRect();
   var r1 = wrap.querySelector('[data-t="' + d.t[0] + '"]').getBoundingClientRect();
@@ -1007,6 +1005,7 @@ if (typeof document !== 'undefined') {
     t.setSelectionRange(at, at);
   };
   app.addEventListener('focusin', function (e) {
+    if (e.target.id === 'd1' || e.target.id === 'd2') { focusBlank = e.target.id; drawArc(); }
     if (e.target.id === 'a1' || e.target.id === 'a2') { focusPiece = e.target.id === 'a1' ? 'p1' : 'p2'; drawPieceArcs(); }
   });
   app.addEventListener('input', tidyInput);
