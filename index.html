@@ -69,9 +69,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--f); outline
 .expr { font-family: var(--font-math); font-size: clamp(2.125rem, 9vw, 3.25rem); line-height: 1.1; white-space: nowrap; }
 .expr i { font-style: italic; }
 .t { display: inline-block; padding: 0 0.375rem; border-radius: 0.5rem; transition: background-color .15s, color .15s; }
-.t.hl { color: var(--step); background: color-mix(in srgb, var(--step) 16%, transparent); }
+.t.hl { color: var(--step); background: color-mix(in srgb, var(--step) 16%, transparent); outline: 2px solid var(--step); outline-offset: -1px; }
+.t.ol { outline: 2px solid currentColor; outline-offset: -1px; }
 #arc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 #arc path { fill: none; stroke: var(--step); stroke-width: 2.5; stroke-linecap: round; }
+#arc path.dots, #parc path.dots { stroke-width: 8; }
 [data-step="F"] { --step: var(--f); } [data-step="O"] { --step: var(--o); }
 [data-step="I"] { --step: var(--i); } [data-step="L"] { --step: var(--l); }
 
@@ -108,7 +110,8 @@ button.slot:hover { border-color: var(--muted); }
 button.slot.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .slot.like { border-color: var(--good); background: color-mix(in srgb, var(--good) 12%, var(--surface)); }
 .letter:focus, button.slot:focus { outline: 3px solid var(--f); outline-offset: 2px; }
-.result { font-family: var(--font-math); font-size: clamp(1.375rem, 6vw, 1.875rem); margin: 0.25rem 0 0.75rem; overflow-x: auto; white-space: nowrap; }
+.result { font-family: var(--font-math); font-size: clamp(1.375rem, 6vw, 1.875rem); margin: 0.25rem 0 0.75rem; padding-left: 1.6em; text-indent: -1.6em; }
+.result .rp { display: inline-block; white-space: nowrap; text-indent: 0; }
 .result:focus-visible { outline: 3px solid var(--f); outline-offset: 4px; border-radius: 0.25rem; }
 .graph { margin: 0.25rem 0 0.875rem; }
 .graph h3 { font-size: 0.9375rem; font-weight: 600; margin: 0 0 0.375rem; }
@@ -494,7 +497,7 @@ function factorHtml() {
   var a = S.a, b = S.b, s = a + b, p = a * b, f = S.f;
   var expr = poly([p, s, 1]).replace(/x/g, '<i>x</i>');
   var h = '<section class="panel"><div class="expr-wrap flat"><div class="expr">' + expr + '</div></div>';
-  if (S.phase === 'done') return h + doneHtml(expr + ' = ' + factoredHtml()) + '</section>';
+  if (S.phase === 'done') return h + doneHtml('<span class="rp">' + expr + '</span> <span class="rp">= ' + factoredHtml() + '</span>') + '</section>';
   h += '<div class="work">';
   if (S.level === 1) {
     h += '<p class="prompt">Find two numbers that multiply to <b>' + fmtn(p) + '</b> and add to <b>' + fmtn(s) + '</b>. List pairs that multiply to ' + fmtn(p) + ', then multiply each pair out to test it.</p>';
@@ -631,7 +634,7 @@ function boxHtml(act, d) {
 function blk() { return '<span class="cA">(<i>x</i> ' + sgn(S.a) + ')</span>'; }
 function distExprHtml() {
   var on = S.phase === 'foil';
-  return '<div class="expr-wrap" id="wrap"><svg id="arc" aria-hidden="true"><path id="arcp"/></svg><div class="expr">(<span class="t' + (on ? ' cA' : '') + '" data-t="blk"><i>x</i> ' + sgn(S.a) + '</span>)(<span class="t' + (on ? ' cB' : '') + '" data-t="x2"><i>x</i></span><span class="t' + (on ? ' cC' : '') + '" data-t="b">' + sgn(S.b) + '</span>)</div></div>';
+  return '<div class="expr-wrap" id="wrap"><svg id="arc" aria-hidden="true"><path id="arcp"/><path id="arcd" class="dots"/></svg><div class="expr">(<span class="t' + (on ? ' cA' : '') + '" data-t="blk"><i>x</i> ' + sgn(S.a) + '</span>)(<span class="t' + (on ? ' cB' : '') + '" data-t="x2"><i>x</i></span><span class="t' + (on ? ' cC' : '') + '" data-t="b">' + sgn(S.b) + '</span>)</div></div>';
 }
 function distWorkHtml() {
   var a = S.a, b = S.b, z = S.dz, h = '<div class="work steps">';
@@ -661,7 +664,7 @@ function distWorkHtml() {
     return '<div class="pchk"><button type="submit" form="' + (which === 'p1' ? 'pf1' : 'pf2') + '" class="btn primary small"' + (locked(which) ? ' disabled' : '') + '>Check</button></div>';
   }
   var joinTop = b > 0 ? '+' : '';
-  h += '<p class="prompt">Distribute each piece.</p><div class="pieces" id="pieces"><svg id="parc" aria-hidden="true"><path id="parcp"/></svg>' +
+  h += '<p class="prompt">Distribute each piece.</p><div class="pieces" id="pieces"><svg id="parc" aria-hidden="true"><path id="parcp"/><path id="parcd" class="dots"/></svg>' +
     '<span class="m pjoin">=</span>' + top('p1') + '<span class="m pjoin">' + joinTop + '</span>' + top('p2') +
     '<span></span><div class="parrow" aria-hidden="true">↓</div><span></span><div class="parrow" aria-hidden="true">↓</div>' +
     '<span class="m pjoin">=</span>' + bottom('p1') + '<span class="m pjoin">' + joinTop + '</span>' + bottom('p2') +
@@ -703,19 +706,27 @@ function checkPiece(raw, which) {
   S.msg = { kind: 'bad', text: sizes ? (first ? 'Right sizes. Check the sign of x · ' + fac(a) + '.' : 'Right sizes. Check the signs: you are multiplying by ' + m + '.') : 'Not quite. Multiply ' + m + ' by each term inside the parentheses: ' + m + ' · x, then ' + m + ' · ' + fac(a) + '.' };
 }
 function drawPieceArcs() {
-  var box = document.getElementById('pieces'), path = document.getElementById('parcp');
+  var box = document.getElementById('pieces'), path = document.getElementById('parcp'), dots = document.getElementById('parcd');
   if (!box || !path) return;
-  var z = S.dz, which = focusPiece && !z.done[focusPiece] ? focusPiece : !z.done.p1 ? 'p1' : !z.done.p2 ? 'p2' : null;
-  if (!which) { path.setAttribute('d', ''); return; }
-  var r = box.getBoundingClientRect(), q = function (n) { var el = box.querySelector('[data-pt="' + which + n + '"]'); return el ? el.getBoundingClientRect() : null; };
-  var m = q('m'), dd = '';
-  if (!m) return;
+  var z = S.dz, which = z.stage !== 'pieces' ? null : !z.done.p1 ? 'p1' : !z.done.p2 ? 'p2' : null;
+  Array.prototype.forEach.call(box.querySelectorAll('[data-pt]'), function (el) { el.classList.remove('ol'); });
+  if (!which) { path.setAttribute('d', ''); if (dots) dots.setAttribute('d', ''); return; }
+  var r = box.getBoundingClientRect(), get = function (n) { return box.querySelector('[data-pt="' + which + n + '"]'); };
+  var mEl = get('m'), dd = '', pts = [];
+  if (!mEl) return;
+  mEl.classList.add('ol');
+  var m = mEl.getBoundingClientRect(), ax = m.left + m.width / 2 - r.left, y0 = m.top - 1 - r.top;
+  pts.push([ax, y0]);
   ['i1', 'i2'].forEach(function (n, i) {
-    var t = q(n); if (!t) return;
-    var ax = m.left + m.width / 2 - r.left, bx = t.left + t.width / 2 - r.left, y0 = m.top - 4 - r.top;
-    dd += 'M' + ax.toFixed(1) + ' ' + y0.toFixed(1) + ' Q' + ((ax + bx) / 2).toFixed(1) + ' ' + (y0 - 16 - 10 * i).toFixed(1) + ' ' + bx.toFixed(1) + ' ' + y0.toFixed(1);
+    var el = get(n); if (!el) return;
+    el.classList.add('ol');
+    var t = el.getBoundingClientRect(), bx = t.left + t.width / 2 - r.left;
+    dd += 'M' + ax.toFixed(1) + ' ' + y0.toFixed(1) + ' Q' + ((ax + bx) / 2).toFixed(1) + ' ' + (y0 - 18 - 10 * i).toFixed(1) + ' ' + bx.toFixed(1) + ' ' + y0.toFixed(1);
+    pts.push([bx, y0]);
   });
-  path.setAttribute('d', dd); path.setAttribute('class', which === 'p1' ? 'sB' : 'sC');
+  var cls = which === 'p1' ? 'sB' : 'sC';
+  path.setAttribute('d', dd); path.setAttribute('class', cls);
+  if (dots) { dots.setAttribute('d', dotPath(pts)); dots.setAttribute('class', 'dots ' + cls); }
 }
 function announce() {
   var live = document.getElementById('live');
@@ -738,7 +749,7 @@ function render(user) {
   else {
   h = statusHtml() + '<section class="panel' + (M === 'dist' ? ' dist' : '') + '"' + (act ? ' data-step="' + act + '"' : '') + '>';
   if (M === 'dist') h += distExprHtml();
-  else h += '<div class="expr-wrap' + (M === 'foil' ? '' : ' flat') + '" id="wrap"><svg id="arc" aria-hidden="true"><path id="arcp"/></svg><div class="expr">(' + term('x1', '<i>x</i>') + term('a', sn(a)) + ')(' + term('x2', '<i>x</i>') + term('b', sn(b)) + ')</div></div>';
+  else h += '<div class="expr-wrap' + (M === 'foil' ? '' : ' flat') + '" id="wrap"><svg id="arc" aria-hidden="true"><path id="arcp"/><path id="arcd" class="dots"/></svg><div class="expr">(' + term('x1', '<i>x</i>') + term('a', sn(a)) + ')(' + term('x2', '<i>x</i>') + term('b', sn(b)) + ')</div></div>';
   if (M === 'box') h += boxHtml(act, d);
   if (M === 'foil') h += '<div class="letters" role="group" aria-label="FOIL steps">' + ORDER.map(function (k) {
     var st = S.steps[k];
@@ -787,7 +798,7 @@ function render(user) {
     h += triedHtml(S.finalTried) + (S.lastWrong ? graphView(S.lastWrong) : '') + '</div>';
   } else if (S.phase === 'done') {
     h += '<div class="work"><p class="msg good">' + (S.shownFinal ? 'Here is the simplified form.' : 'Correct.') + '</p>' +
-      '<p class="result" id="result" tabindex="-1">(<i>x</i> ' + sn(a) + ')(<i>x</i> ' + sn(b) + ') = ' + poly([a * b, a + b, 1]).replace(/x/g, '<i>x</i>') + '</p>' +
+      '<p class="result" id="result" tabindex="-1"><span class="rp">(<i>x</i> ' + sn(a) + ')(<i>x</i> ' + sn(b) + ')</span> <span class="rp">= ' + poly([a * b, a + b, 1]).replace(/x/g, '<i>x</i>') + '</span></p>' +
       noteHtml() + levelNoteHtml() + (S.pred.gx && S.pred.gy ? msgHtml() + graphView(null) + '<div class="row"><button type="button" class="btn primary" data-act="new">New problem</button></div>' : predHtml(S.pred.gx ? 'gy' : 'gx')) + '</div>';
   }
   h += '</section>';
@@ -897,28 +908,34 @@ function mountDesmos() {
     if (fb) fb.hidden = true;
   } catch (err) { wrap.hidden = true; if (fb) fb.hidden = false; calc = null; }
 }
+function dotPath(pts) { return pts.map(function (q) { return 'M' + q[0].toFixed(1) + ' ' + q[1].toFixed(1) + ' l0.01 0'; }).join(' '); }
 function drawArc() {
   drawPieceArcs();
-  var wrap = document.getElementById('wrap'), path = document.getElementById('arcp');
+  var wrap = document.getElementById('wrap'), path = document.getElementById('arcp'), dots = document.getElementById('arcd');
   if (!wrap || !path) return;
+  var setDots = function (dv, stroke) { if (dots) { dots.setAttribute('d', dv); dots.style.stroke = stroke || ''; } };
   var meth = S.level === 1 ? G.method : 'none';
+  if (meth === 'dist' && S.phase === 'foil') Array.prototype.forEach.call(wrap.querySelectorAll('.t'), function (el) { el.classList.remove('ol'); });
   if (meth === 'dist' && S.phase === 'foil' && S.dz.stage === 'split') {
-    var wr = wrap.getBoundingClientRect(), from = wrap.querySelector('[data-t="blk"]').getBoundingClientRect(), dd = '';
-    var second = focusBlank === 'd2', to = wrap.querySelector('[data-t="' + (second ? 'b' : 'x2') + '"]').getBoundingClientRect();
-    var ax = from.left + from.width / 2 - wr.left, bx = to.left + to.width / 2 - wr.left, y0 = from.top - 5 - wr.top;
-    dd = 'M' + ax.toFixed(1) + ' ' + y0.toFixed(1) + ' Q' + ((ax + bx) / 2).toFixed(1) + ' ' + (y0 - 36).toFixed(1) + ' ' + bx.toFixed(1) + ' ' + y0.toFixed(1);
-    path.style.stroke = second ? 'var(--o)' : 'var(--f)';
-    path.setAttribute('d', dd); return;
+    var second = focusBlank === 'd2', fromEl = wrap.querySelector('[data-t="blk"]'), toEl = wrap.querySelector('[data-t="' + (second ? 'b' : 'x2') + '"]');
+    fromEl.classList.add('ol'); toEl.classList.add('ol');
+    var wr = wrap.getBoundingClientRect(), from = fromEl.getBoundingClientRect(), to = toEl.getBoundingClientRect();
+    var ax = from.left + from.width / 2 - wr.left, bx = to.left + to.width / 2 - wr.left, y0 = from.top - 1 - wr.top, col = second ? 'var(--o)' : 'var(--f)';
+    path.style.stroke = col;
+    path.setAttribute('d', 'M' + ax.toFixed(1) + ' ' + y0.toFixed(1) + ' Q' + ((ax + bx) / 2).toFixed(1) + ' ' + (y0 - 38).toFixed(1) + ' ' + bx.toFixed(1) + ' ' + y0.toFixed(1));
+    setDots(dotPath([[ax, y0], [bx, y0]]), col);
+    return;
   }
   path.style.stroke = '';
-  if (!S.active || meth !== 'foil') { path.setAttribute('d', ''); return; }
+  if (!S.active || meth !== 'foil') { path.setAttribute('d', ''); setDots(''); return; }
   var d = def(S.active), w = wrap.getBoundingClientRect();
   var r1 = wrap.querySelector('[data-t="' + d.t[0] + '"]').getBoundingClientRect();
   var r2 = wrap.querySelector('[data-t="' + d.t[1] + '"]').getBoundingClientRect();
   var above = d.t[0] === 'x1';
   var x1 = r1.left + r1.width / 2 - w.left, x2 = r2.left + r2.width / 2 - w.left;
-  var y = (above ? r1.top - 5 : r1.bottom + 5) - w.top, cy = y + (above ? -42 : 42);
+  var y = (above ? r1.top - 1 : r1.bottom + 1) - w.top, cy = y + (above ? -44 : 44);
   path.setAttribute('d', 'M' + x1.toFixed(1) + ' ' + y.toFixed(1) + ' Q' + ((x1 + x2) / 2).toFixed(1) + ' ' + cy.toFixed(1) + ' ' + x2.toFixed(1) + ' ' + y.toFixed(1));
+  setDots(dotPath([[x1, y], [x2, y]]));
 }
 
 if (typeof document !== 'undefined') {
