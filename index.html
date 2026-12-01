@@ -52,98 +52,99 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 16px; line-height: 1.5; }
-main { max-width: 640px; margin: 0 auto; padding: 28px 16px 56px; display: flex; flex-direction: column; gap: 18px; }
-header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-h1 { font-size: 22px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
-h2 { font-size: 13px; font-weight: 600; margin: 0 0 8px; color: var(--muted); text-transform: none; }
-.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 100%; line-height: 1.5; }
+main { max-width: 40rem; margin: 0 auto; padding: 1.75rem 1rem 3.5rem; display: flex; flex-direction: column; gap: 1.125rem; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+h1 { font-size: 1.375rem; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 0.8125rem; font-weight: 600; margin: 0 0 0.5rem; color: var(--muted); text-transform: none; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 0.75rem; padding: 1.125rem; }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible, input:focus-visible { outline: 3px solid var(--f); outline-offset: 2px; }
-.btn { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-weight: 600; }
+.btn { background: var(--surface); border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.5rem 0.875rem; font-weight: 600; }
 .btn:hover { border-color: var(--muted); }
 .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .btn.quiet { font-weight: 500; color: var(--muted); }
 
-.expr-wrap { position: relative; padding: 50px 0; text-align: center; }
-.expr { font-family: var(--font-math); font-size: clamp(34px, 9vw, 52px); line-height: 1.1; white-space: nowrap; }
+.expr-wrap { position: relative; padding: 3.125rem 0; text-align: center; }
+.expr { font-family: var(--font-math); font-size: clamp(2.125rem, 9vw, 3.25rem); line-height: 1.1; white-space: nowrap; }
 .expr i { font-style: italic; }
-.t { display: inline-block; padding: 0 6px; border-radius: 8px; transition: background-color .15s, color .15s; }
+.t { display: inline-block; padding: 0 0.375rem; border-radius: 0.5rem; transition: background-color .15s, color .15s; }
 .t.hl { color: var(--step); background: color-mix(in srgb, var(--step) 16%, transparent); }
 #arc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 #arc path { fill: none; stroke: var(--step); stroke-width: 2.5; stroke-linecap: round; }
 [data-step="F"] { --step: var(--f); } [data-step="O"] { --step: var(--o); }
 [data-step="I"] { --step: var(--i); } [data-step="L"] { --step: var(--l); }
 
-.letters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.letter { background: var(--surface); border: 2px solid var(--line); border-radius: 10px; padding: 8px 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 0; position: relative; }
-.letter b { font-size: 26px; font-weight: 700; line-height: 1.1; color: var(--step); }
-.letter span { font-size: 13px; color: var(--muted); }
+.letters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.625rem; }
+.letter { background: var(--surface); border: 2px solid var(--line); border-radius: 0.625rem; padding: 0.5rem 0.25rem 0.375rem; display: flex; flex-direction: column; align-items: center; gap: 0; position: relative; }
+.letter b { font-size: 1.625rem; font-weight: 700; line-height: 1.1; color: var(--step); }
+.letter span { font-size: 0.8125rem; color: var(--muted); }
 .letter:hover:not(:disabled) { border-color: var(--step); }
 .letter.active { border-color: var(--step); background: color-mix(in srgb, var(--step) 10%, var(--surface)); }
-.letter.done::after { content: "\2713"; position: absolute; top: 4px; right: 8px; font-size: 14px; font-weight: 700; color: var(--good); }
+.letter.done::after { content: "\2713"; position: absolute; top: 0.25rem; right: 0.5rem; font-size: 0.875rem; font-weight: 700; color: var(--good); }
 .letter:disabled { cursor: default; opacity: .75; }
 
-.work { margin-top: 16px; min-height: 96px; }
-.prompt { font-size: 17px; margin: 0 0 10px; }
+.work { margin-top: 1rem; min-height: 6rem; }
+.work.steps { min-height: 12.5rem; }
+.prompt { font-size: 1.0625rem; margin: 0 0 0.625rem; }
 .prompt .m, .m { font-family: var(--font-math); font-size: 1.15em; }
 .prompt strong { color: var(--step); }
-form.ans { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-form.ans input { font-family: var(--font-math); font-size: 22px; padding: 6px 10px; width: 9.5em; max-width: 100%; flex: 1 1 8em; border: 2px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
-.sq { font-family: var(--font-math); font-size: 19px; padding: 6px 12px; }
-.hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
-.hint code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
-.msg { margin: 12px 0 0; font-weight: 600; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+form.ans { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+form.ans input { font-family: var(--font-math); font-size: 1.375rem; padding: 0.375rem 0.625rem; width: 9.5em; max-width: 100%; flex: 1 1 8em; border: 2px solid var(--line); border-radius: 0.5rem; background: var(--bg); color: var(--ink); }
+.sq { font-family: var(--font-math); font-size: 1.1875rem; padding: 0.375rem 0.75rem; }
+.hint { font-size: 0.8125rem; color: var(--muted); margin: 0.5rem 0 0; }
+.hint code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.8125rem; background: var(--bg); border: 1px solid var(--line); border-radius: 0.25rem; padding: 0 0.25rem; }
+.msg { margin: 0.75rem 0 0; min-height: 1.5em; font-weight: 600; display: flex; gap: 0.625rem; align-items: center; flex-wrap: wrap; }
 .msg.good { color: var(--good); } .msg.bad { color: var(--bad); } .msg.info { color: var(--muted); font-weight: 500; }
-.tried { margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
-.chip { font-family: var(--font-math); font-size: 16px; color: var(--muted); border: 1px dashed var(--line); border-radius: 999px; padding: 0 10px; text-decoration: line-through; text-decoration-color: var(--bad); }
+.tried { margin: 0.75rem 0 0; display: flex; flex-wrap: wrap; gap: 0.375rem; align-items: center; font-size: 0.8125rem; color: var(--muted); }
+.chip { font-family: var(--font-math); font-size: 1rem; color: var(--muted); border: 1px dashed var(--line); border-radius: 62.4375rem; padding: 0 0.625rem; text-decoration: line-through; text-decoration-color: var(--bad); }
 
-.terms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.slot { min-width: 0; border: 2px dashed var(--line); border-radius: 10px; padding: 6px 2px 8px; text-align: center; background: transparent; display: flex; flex-direction: column; gap: 2px; }
-.slot small { font-size: 12px; font-weight: 700; color: var(--step); }
-.slot .v { font-family: var(--font-math); font-size: clamp(15px, 4.6vw, 24px); min-height: 1.5em; color: var(--ink); white-space: nowrap; }
+.terms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.625rem; }
+.slot { min-width: 0; border: 2px dashed var(--line); border-radius: 0.625rem; padding: 0.375rem 2px 0.5rem; text-align: center; background: transparent; display: flex; flex-direction: column; gap: 2px; }
+.slot small { font-size: 0.75rem; font-weight: 700; color: var(--step); }
+.slot .v { font-family: var(--font-math); font-size: clamp(0.9375rem, 4.6vw, 1.5rem); min-height: 1.5em; color: var(--ink); white-space: nowrap; }
 .slot.filled { border-style: solid; }
 button.slot:hover { border-color: var(--muted); }
 button.slot.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .slot.like { border-color: var(--good); background: color-mix(in srgb, var(--good) 12%, var(--surface)); }
 .letter:focus, button.slot:focus { outline: 3px solid var(--f); outline-offset: 2px; }
-.result { font-family: var(--font-math); font-size: clamp(22px, 6vw, 30px); margin: 4px 0 12px; overflow-x: auto; white-space: nowrap; }
-.result:focus-visible { outline: 3px solid var(--f); outline-offset: 4px; border-radius: 4px; }
-.graph { margin: 4px 0 14px; }
-.graph h3 { font-size: 15px; font-weight: 600; margin: 0 0 6px; }
-.graph svg { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.result { font-family: var(--font-math); font-size: clamp(1.375rem, 6vw, 1.875rem); margin: 0.25rem 0 0.75rem; overflow-x: auto; white-space: nowrap; }
+.result:focus-visible { outline: 3px solid var(--f); outline-offset: 4px; border-radius: 0.25rem; }
+.graph { margin: 0.25rem 0 0.875rem; }
+.graph h3 { font-size: 0.9375rem; font-weight: 600; margin: 0 0 0.375rem; }
+.graph svg { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--bg); }
 .graph .ax { stroke: var(--muted); stroke-width: 1; }
-.graph text { font-family: var(--font-ui); font-size: 12px; fill: var(--muted); }
+.graph text { font-family: var(--font-ui); font-size: 0.75rem; fill: var(--muted); }
 .graph text.pt { fill: var(--ink); font-weight: 600; }
 .graph .band { fill: none; stroke: var(--f); stroke-opacity: .32; stroke-width: 10; stroke-linecap: round; }
 .graph .thin { fill: none; stroke: var(--ink); stroke-width: 1.75; }
 .graph .thin.wrong { stroke: var(--bad); stroke-width: 2.25; }
 .sw-thin.wrong { border-top-color: var(--bad); }
 .graph circle { fill: var(--ink); stroke: var(--bg); stroke-width: 2; }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; margin: 0 0 8px; }
-.legend > span { display: inline-flex; align-items: center; gap: 8px; }
-.legend .m { font-size: 17px; }
-.sw-band { width: 26px; height: 9px; border-radius: 5px; background: color-mix(in srgb, var(--f) 32%, transparent); }
-.sw-thin { width: 26px; height: 0; border-top: 2px solid var(--ink); }
-.graph p { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
-.graph p.pre { margin: 0 0 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.375rem 1.125rem; font-size: 0.875rem; margin: 0 0 0.5rem; }
+.legend > span { display: inline-flex; align-items: center; gap: 0.5rem; }
+.legend .m { font-size: 1.0625rem; }
+.sw-band { width: 1.625rem; height: 0.5625rem; border-radius: 0.3125rem; background: color-mix(in srgb, var(--f) 32%, transparent); }
+.sw-thin { width: 1.625rem; height: 0; border-top: 2px solid var(--ink); }
+.graph p { font-size: 0.875rem; color: var(--muted); margin: 0.5rem 0 0; }
+.graph p.pre { margin: 0 0 0.5rem; }
 .graph a { color: var(--f); }
-.glink { display: block; border-radius: 8px; cursor: pointer; }
+.glink { display: block; border-radius: 0.5rem; cursor: pointer; }
 .glink:hover svg { border-color: var(--f); }
 .glink:focus-visible { outline: 3px solid var(--f); outline-offset: 2px; }
-.lede { margin: -8px 0 0; color: var(--muted); }
-footer { color: var(--muted); font-size: 14px; padding: 0 2px; }
-footer p { margin: 0 0 8px; max-width: 65ch; }
+.lede { margin: -0.5rem 0 0; color: var(--muted); }
+footer { color: var(--muted); font-size: 0.875rem; padding: 0 2px; }
+footer p { margin: 0 0 0.5rem; max-width: 65ch; }
 footer a { color: var(--f); }
 .graph .cap { color: var(--ink); font-weight: 500; }
-kbd { display: inline-block; font: 600 13px/1.5 var(--font-ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 5px; padding: 0 7px; margin: 0 1px; }
+kbd { display: inline-block; font: 600 0.8125rem/1.5 var(--font-ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 0.3125rem; padding: 0 0.4375rem; margin: 0 1px; }
 .eq { white-space: nowrap; }
 [hidden] { display: none !important; }
-@media (pointer: coarse) { #dcalc { margin: 0 30px; } #dcalc.big { margin: 0; } }
-#dcalc { height: 340px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+@media (pointer: coarse) { #dcalc { margin: 0 8vw; } #dcalc.big { margin: 0; } }
+#dcalc { height: clamp(17rem, 60vw, 22rem); border: 1px solid var(--line); border-radius: 0.5rem; overflow: hidden; background: #fff; }
 #copied { color: var(--good); font-weight: 600; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.row { display: flex; gap: 0.625rem; flex-wrap: wrap; align-items: center; }
 @media (prefers-reduced-motion: reduce) { .t { transition: none; } }
 </style>
 </head>
@@ -320,7 +321,7 @@ function render(user) {
     return '<button type="button" class="letter' + (act === k ? ' active' : '') + (st.done ? ' done' : '') + '" data-step="' + k + '" data-act="step" data-k="' + k + '" aria-pressed="' + (act === k) + '" aria-label="' + k + ', ' + NAMES[k] + (st.done ? ', done' : '') + '"' + (S.phase !== 'foil' ? ' disabled' : '') + '><b>' + k + '</b><span>' + NAMES[k] + '</span></button>';
   }).join('') + '</div>';
   if (S.phase === 'foil') {
-    h += '<div class="work">';
+    h += '<div class="work steps">';
     if (!act) {
       var any = ORDER.some(function (k) { return S.steps[k].done; });
       h += '<p class="prompt">' + (any ? 'Pick the next letter.' : 'Choose <b>F</b> to multiply the First terms. On a keyboard, use the arrow keys to move between letters and press Enter.') + '</p>';
@@ -348,7 +349,7 @@ function render(user) {
   if (S.phase === 'pick') {
     h += '<div class="work"><p class="prompt"><b>Simplify.</b> Click the two terms that can be combined. On a keyboard, arrow keys move between terms and Enter selects.</p>' + msgHtml() + triedHtml(S.pairTried) + '</div>';
   } else if (S.phase === 'final') {
-    h += '<div class="work">' + (S.finalTried.length ? '' : msgHtml()) + '<p class="prompt" style="margin-top:12px">Now write the whole simplified expression.</p>' + inputHtml('Simplified expression');
+    h += '<div class="work">' + (S.finalTried.length ? '' : msgHtml()) + '<p class="prompt" style="margin-top:0.75rem">Now write the whole simplified expression.</p>' + inputHtml('Simplified expression');
     if (S.finalTried.length) h += msgHtml(S.finalMisses >= 2 ? '<button type="button" class="btn quiet" data-act="showfinal">Show me</button>' : '');
     h += triedHtml(S.finalTried) + (S.lastWrong ? graphView(S.lastWrong) : '') + '</div>';
   } else if (S.phase === 'done') {
@@ -368,7 +369,8 @@ function render(user) {
     else if (S.phase === 'pick') tgt = root.querySelector('[data-act="pick"][data-k="' + (S.lastPick || 'F') + '"]');
     else if (S.phase === 'done') tgt = document.getElementById('result');
   }
-  if (tgt) tgt.focus();
+  if (tgt && tgt === inp) { try { tgt.focus({ preventScroll: true }); } catch (err) { tgt.focus(); } }
+  else if (tgt) tgt.focus();
   if (S.phase === 'done') mountDesmos();
 }
 function fmtn(n) { return (n < 0 ? '−' : '') + Math.abs(n); }
@@ -406,8 +408,8 @@ function graphView(w) {
   }
   function sn(n) { return (n < 0 ? '− ' : '+ ') + Math.abs(n); }
   var it = function (t) { return t.replace(/x/g, '<i>x</i>'); };
-  return '<div class="graph"' + (w ? ' style="margin-top:16px"' : '') + '><h3>' + (w ? 'Your answer next to the original' : 'Two ways to write it, one curve') + '</h3><div class="legend"><span><i class="sw-band"></i><span class="m">y = ' + it('(x ' + sn(a) + ')(x ' + sn(b) + ')') + '</span></span><span><i class="sw-thin' + (w ? ' wrong' : '') + '"></i><span class="m">' + (w ? 'your answer: ' : '') + 'y = ' + it(poly(w || [p, s, 1])) + '</span></span></div>' +
-    (w ? '' : '<p class="pre">The thin line sits exactly on top of the thick band, so both forms give the same y for every x. The curve crosses the y-axis at the Last term.</p>') +
+  return '<div class="graph"' + (w ? ' style="margin-top:1rem"' : '') + '><h3>' + (w ? 'Your answer next to the original' : 'Two ways to write it, one curve') + '</h3><div class="legend"><span><i class="sw-band"></i><span class="m">y = ' + it('(x ' + sn(a) + ')(x ' + sn(b) + ')') + '</span></span><span><i class="sw-thin' + (w ? ' wrong' : '') + '"></i><span class="m">' + (w ? 'your answer: ' : '') + 'y = ' + it(poly(w || [p, s, 1])) + '</span></span></div>' +
+    (w ? '' : '<p class="pre">The thin line sits exactly on top of the thick band, so both forms give the same y for every x. Where does the curve cross the y-axis? Where does the curve cross the x-axis? Understanding this is helpful for plotting the curve yourself.</p>') +
     (w ? '' : '<div id="dwrap" hidden><div id="dcalc"></div><p class="cap">This is a live Desmos graph. Drag to move it, and pinch or scroll to zoom. Open the full calculator to edit the equations or hear the graph.</p><p class="row"><button type="button" class="btn quiet" data-act="expand" aria-expanded="false">Open the full calculator</button></p></div><div id="dfallback">') +
     (w ? '' : '<a class="glink" href="https://www.desmos.com/calculator" target="_blank" rel="noopener" data-act="desmos" title="Click to copy the equations and open Desmos" aria-label="Graph of the factored form and the simplified form. The two curves overlap exactly. Activate to copy both equations and open Desmos in a new tab.">') +
     '<svg viewBox="0 0 ' + W + ' ' + H + '"' + (w ? ' role="img" aria-label="Graph of the original product and your answer. The two curves do not match."' : ' aria-hidden="true"') + '>' + o + '</svg>' + (w ? '' : '</a>') +
@@ -495,7 +497,7 @@ if (typeof document !== 'undefined') {
       var big = el.getAttribute('aria-expanded') !== 'true', box = document.getElementById('dcalc');
       el.setAttribute('aria-expanded', big ? 'true' : 'false');
       el.textContent = big ? 'Back to the small graph' : 'Open the full calculator';
-      if (box) { box.style.height = big ? 'min(78vh, 620px)' : '340px'; box.classList.toggle('big', big); }
+      if (box) { box.style.height = big ? 'min(78vh, 39rem)' : ''; box.classList.toggle('big', big); }
       if (calc) { calc.updateSettings({ expressions: big, keypad: big, settingsMenu: big }); if (calc.resize) calc.resize(); }
       return;
     }
