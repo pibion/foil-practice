@@ -19,7 +19,7 @@ Wrong answers get a short nudge and are kept in an "already tried" list. A "Show
 At the first level, a picker switches between three ways of organizing the same four products:
 
 - **FOIL:** choose First, Outer, Inner, or Last and multiply the highlighted pair.
-- **Box:** fill in a 2×2 area model, one cell at a time, then pick the two cells that combine.
+- **Area:** fill in a 2×2 area model, one cell at a time, then pick the two cells that combine.
 - **Distribute:** split the product into two pieces, such as x(x − 3) + 7(x − 3), then distribute each piece.
 
 ## Factor mode

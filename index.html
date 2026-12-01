@@ -156,6 +156,9 @@ kbd { display: inline-block; font: 600 0.8125rem/1.5 var(--font-ui); color: var(
 .cell:focus { outline: 3px solid var(--f); outline-offset: 2px; }
 .box td.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .box td.like { border-color: var(--good); background: color-mix(in srgb, var(--good) 12%, var(--surface)); }
+#app { display: flex; flex-direction: column; gap: 1.125rem; }
+form.ans input.inB { border-color: var(--f); color: var(--f); }
+form.ans input.inC { border-color: var(--o); color: var(--o); }
 .methods { display: inline-flex; gap: 0.35rem; flex-wrap: wrap; }
 .meth[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .cA { color: var(--l); } .cB { color: var(--f); } .cC { color: var(--o); }
@@ -375,7 +378,7 @@ function finish() {
 }
 function statusHtml() {
   var g = G[G.mode];
-  var pick = G.mode === 'foil' && g.level === 1 ? '<span class="methods" role="group" aria-label="Method">' + [['foil', 'FOIL'], ['box', 'Box'], ['dist', 'Distribute']].map(function (m) {
+  var pick = G.mode === 'foil' && g.level === 1 ? '<span class="methods" role="group" aria-label="Method">' + [['foil', 'FOIL'], ['box', 'Area'], ['dist', 'Distribute']].map(function (m) {
     return '<button type="button" class="btn small meth" data-act="method" data-v="' + m[0] + '" aria-pressed="' + (G.method === m[0]) + '">' + m[1] + '</button>';
   }).join('') + '</span>' : '';
   return '<p class="level"><span>Level ' + g.level + ' of ' + g.max + '</span>' + pick + (g.level > 1 ? '<button type="button" class="btn quiet small" data-act="steps">Bring back the steps</button>' : '') + '</p>';
@@ -617,8 +620,8 @@ function distWorkHtml() {
   var p1 = '<span class="cB"><i>x</i></span>' + blk(), p2 = '<span class="cC">' + Math.abs(b) + '</span>' + blk(), join = b < 0 ? ' − ' : ' + ';
   if (z.stage === 'split') {
     h += '<p class="prompt">Multiply <span class="m">' + blk() + '</span> by each term of the other factor. What goes in the blanks?</p>' +
-      '<form class="ans dline" data-form="split" autocomplete="off"><span class="m">=</span><input id="d1" class="num" type="text" aria-label="First blank" autocapitalize="off" autocorrect="off" spellcheck="false"><span class="m">' + blk() + ' +</span>' +
-      '<input id="d2" class="num" type="text" aria-label="Second blank" autocapitalize="off" autocorrect="off" spellcheck="false"><span class="m">' + blk() + '</span><button type="submit" class="btn primary">Check</button></form>' +
+      '<form class="ans dline" data-form="split" autocomplete="off"><span class="m">=</span><input id="d1" class="num inB" type="text" aria-label="First blank" autocapitalize="off" autocorrect="off" spellcheck="false"><span class="m">' + blk() + ' +</span>' +
+      '<input id="d2" class="num inC" type="text" aria-label="Second blank" autocapitalize="off" autocorrect="off" spellcheck="false"><span class="m">' + blk() + '</span><button type="submit" class="btn primary">Check</button></form>' +
       '<p class="hint">Use <code>-</code> for negatives.</p>' + msgHtml(z.miss >= 2 ? '<button type="button" class="btn quiet" data-act="showsplit">Show me</button>' : '');
     return h + '</div>';
   }
@@ -634,7 +637,7 @@ function checkSplit(v1, v2) {
   var z = S.dz, b = S.b, norm = function (v) { return String(v).toLowerCase().replace(/\s+/g, '').replace(/[−–—]/g, '-'); };
   var t1 = norm(v1), t2 = norm(v2), isX = function (t) { return t === 'x' || t === '1x' || t === '+x'; };
   if (!t1 || !t2) { S.msg = { kind: 'bad', text: 'Fill in both blanks.' }; return; }
-  if ((isX(t1) && toInt(t2) === b) || (isX(t2) && toInt(t1) === b)) { z.stage = 'p1'; z.tried = []; S.msg = { kind: 'good', text: 'Yes. Each term of the other factor multiplies (x ' + sgn(S.a) + ').' }; return; }
+  if ((isX(t1) && toInt(t2) === b) || (isX(t2) && toInt(t1) === b)) { z.stage = 'p1'; z.tried = []; S.msg = { kind: 'good', text: 'Yes. The factor (x ' + sgn(S.a) + ') multiplies each of the terms.' }; return; }
   z.miss++; S.missed = true;
   var n = isX(t1) ? toInt(t2) : isX(t2) ? toInt(t1) : null;
   S.msg = { kind: 'bad', text: n !== null && n === -b ? 'Close. Keep the sign with the number.' : 'Not quite. The other factor is (x ' + sgn(b) + '). Its two terms go in the blanks.' };
@@ -893,7 +896,7 @@ if (typeof document !== 'undefined') {
       return;
     }
     if (act === 'method') { G.method = el.getAttribute('data-v'); newProblem(true, true); return; }
-    if (act === 'showsplit') { S.missed = true; S.dz.stage = 'p1'; S.dz.tried = []; S.msg = { kind: 'info', text: 'Each term of the other factor multiplies (x ' + sgn(S.a) + ').' }; render(true); return; }
+    if (act === 'showsplit') { S.missed = true; S.dz.stage = 'p1'; S.dz.tried = []; S.msg = { kind: 'info', text: 'The factor (x ' + sgn(S.a) + ') multiplies each of the terms.' }; render(true); return; }
     if (act === 'showpiece') { S.missed = true; if (!finishPiece()) S.msg = { kind: 'info', text: 'Here it is. Now the other piece.' }; render(true); return; }
     if (act === 'judge') { judge(el.getAttribute('data-v')); S.justPred = true; }
     else if (act === 'pred') { predict(el.getAttribute('data-q'), el.getAttribute('data-v')); S.justPred = true; }
