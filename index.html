@@ -66,9 +66,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--f); outline
 .btn.quiet { font-weight: 500; color: var(--muted); }
 
 .expr-wrap { position: relative; padding: 3.125rem 0; text-align: center; }
-.expr { font-family: var(--font-math); font-size: clamp(2.125rem, 9vw, 3.25rem); line-height: 1.1; white-space: nowrap; }
+.expr { font-family: var(--font-math); font-size: clamp(1.7rem, 8vw, 3.25rem); line-height: 1.1; white-space: nowrap; }
 .expr i { font-style: italic; }
-.t { display: inline-block; padding: 0 0.375rem; border-radius: 0.5rem; transition: background-color .15s, color .15s; }
+.t { display: inline-block; padding: 0 0.12em; border-radius: 0.5rem; transition: background-color .15s, color .15s; }
 .t.hl { color: var(--step); background: color-mix(in srgb, var(--step) 16%, transparent); outline: 2px solid var(--step); outline-offset: -1px; }
 .t.ol { outline: 2px solid currentColor; outline-offset: -1px; }
 #arc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
@@ -102,7 +102,7 @@ form.ans input { font-family: var(--font-math); font-size: 1.375rem; padding: 0.
 .chip { font-family: var(--font-math); font-size: 1rem; color: var(--muted); border: 1px dashed var(--line); border-radius: 62.4375rem; padding: 0 0.625rem; text-decoration: line-through; text-decoration-color: var(--bad); }
 
 .terms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.625rem; }
-.slot { min-width: 0; border: 2px dashed var(--line); border-radius: 0.625rem; padding: 0.375rem 2px 0.5rem; text-align: center; background: transparent; display: flex; flex-direction: column; gap: 2px; }
+.slot { min-width: 0; border: 2px dashed var(--line); border-radius: 0.625rem; padding: 0.375rem 0.125rem 0.5rem; text-align: center; background: transparent; display: flex; flex-direction: column; gap: 0.125rem; }
 .slot small { font-size: 0.75rem; font-weight: 700; color: var(--step); }
 .slot .v { font-family: var(--font-math); font-size: clamp(0.9375rem, 4.6vw, 1.5rem); min-height: 1.5em; color: var(--ink); white-space: nowrap; }
 .slot.filled { border-style: solid; }
@@ -136,11 +136,11 @@ button.slot.picked { border-color: var(--accent); background: color-mix(in srgb,
 .glink:hover svg { border-color: var(--f); }
 .glink:focus-visible { outline: 3px solid var(--f); outline-offset: 2px; }
 .lede { margin: -0.5rem 0 0; color: var(--muted); }
-footer { color: var(--muted); font-size: 0.875rem; padding: 0 2px; }
+footer { color: var(--muted); font-size: 0.875rem; padding: 0 0.125rem; }
 footer p { margin: 0 0 0.5rem; max-width: 65ch; }
 footer a { color: var(--f); }
 .graph .cap { color: var(--ink); font-weight: 500; }
-kbd { display: inline-block; font: 600 0.8125rem/1.5 var(--font-ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 0.3125rem; padding: 0 0.4375rem; margin: 0 1px; }
+kbd { display: inline-block; font: 600 0.8125rem/1.5 var(--font-ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 0.3125rem; padding: 0 0.4375rem; margin: 0 0.0625rem; }
 .eq { white-space: nowrap; }
 [hidden] { display: none !important; }
 @media (pointer: coarse) { #dcalc { margin: 0 8vw; } #dcalc.big { margin: 0; } }
@@ -203,9 +203,9 @@ form.ans.pform input { flex: 0 0 auto; width: clamp(4.6rem, 27vw, 6.5rem); font-
 .level { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.75rem; margin: 0; color: var(--muted); font-size: 0.875rem; }
 .btn.small { padding: 0.2rem 0.6rem; font-size: 0.8125rem; }
 .expr-wrap.flat { padding: 1.5rem 0 1rem; }
-.pairs { border-collapse: collapse; margin: 0 0 0.9rem; font-family: var(--font-math); font-size: 1.15rem; width: 100%; }
+.pairs { border-collapse: collapse; margin: 0 0 0.9rem; font-family: var(--font-math); font-size: clamp(0.95rem, 4.2vw, 1.15rem); width: 100%; }
 .pairs th { font: 600 0.8125rem var(--font-ui); color: var(--muted); text-align: left; padding: 0.2rem 0.6rem; }
-.pairs td { padding: 0.35rem 0.6rem; border-top: 1px solid var(--line); }
+.pairs td { padding: 0.35rem clamp(0.3rem, 1.6vw, 0.6rem); border-top: 1px solid var(--line); white-space: nowrap; }
 .pairs tr.win td { background: color-mix(in srgb, var(--good) 12%, var(--surface)); }
 form.ans input.num { flex: 0 1 4.5rem; width: 4.5rem; }
 @media (pointer: coarse) { .kb { display: none; } }
@@ -496,7 +496,7 @@ function factoredHtml() {
 function factorHtml() {
   var a = S.a, b = S.b, s = a + b, p = a * b, f = S.f;
   var expr = poly([p, s, 1]).replace(/x/g, '<i>x</i>');
-  var h = '<section class="panel"><div class="expr-wrap flat"><div class="expr">' + expr + '</div></div>';
+  var h = '<section class="panel"><h2 class="sr-only">Problem</h2><div class="expr-wrap flat"><div class="expr" role="img" aria-label="' + sayPoly([p, s, 1]) + '">' + expr + '</div></div>';
   if (S.phase === 'done') return h + doneHtml('<span class="rp">' + expr + '</span> <span class="rp">= ' + factoredHtml() + '</span>') + '</section>';
   h += '<div class="work">';
   if (S.level === 1) {
@@ -504,7 +504,7 @@ function factorHtml() {
     var it = function (t) { return t.replace(/x/g, '<i>x</i>'); };
     var fx = function (r) { return r.m === r.n ? '(x ' + sgn(r.m) + ')(x ' + sgn(r.n) + ')' : '(x ' + sgn(r.m) + ')(x ' + sgn(r.n) + ')'; };
     if (f.pairs.length) {
-      h += '<table class="pairs"><thead><tr><th scope="col">Pair</th><th scope="col">Multiplied out</th><th scope="col">Match?</th></tr></thead><tbody>' + f.pairs.map(function (r) {
+      h += '<table class="pairs"><caption class="sr-only">Pairs you have tested</caption><thead><tr><th scope="col">Pair</th><th scope="col">Multiplied out</th><th scope="col">Match?</th></tr></thead><tbody>' + f.pairs.map(function (r) {
         return '<tr' + (r.match ? ' class="win"' : '') + '><td>' + fmtn(r.m) + ' and ' + fmtn(r.n) + '</td><td>' + (r.exp ? it(poly([r.m * r.n, r.m + r.n, 1])) : '…') + '</td><td>' + (r.judged ? (r.match ? 'Yes ✓' : 'No') : '…') + '</td></tr>';
       }).join('') + '</tbody></table>';
     }
@@ -532,6 +532,17 @@ function factorHtml() {
   if ((S.level === 2 || f.found) && f.finalMiss >= 2) more = '<button type="button" class="btn quiet" data-act="showfactored">Show me</button>';
   h += msgHtml(more) + triedHtml(f.tried) + (S.lastWrong ? graphView(S.lastWrong) : '');
   return h + '</div></section>';
+}
+function sayNum(n) { return (n < 0 ? 'minus ' : 'plus ') + Math.abs(n); }
+function sayFactors() { return 'the quantity x ' + sayNum(S.a) + ', times the quantity x ' + sayNum(S.b); }
+function sayPoly(c) {
+  var out = '';
+  for (var p = 2; p >= 0; p--) {
+    if (c[p] === 0) continue;
+    var m = Math.abs(c[p]), body = p === 0 ? '' + m : (m === 1 ? '' : m + ' ') + (p === 2 ? 'x squared' : 'x');
+    out += out ? (c[p] < 0 ? ' minus ' : ' plus ') + body : (c[p] < 0 ? 'minus ' : '') + body;
+  }
+  return out || '0';
 }
 function sgn(n) { return (n < 0 ? '− ' : '+ ') + Math.abs(n); }
 function signWord(n) { return n < 0 ? 'negative' : 'positive'; }
@@ -634,7 +645,7 @@ function boxHtml(act, d) {
 function blk() { return '<span class="cA">(<i>x</i> ' + sgn(S.a) + ')</span>'; }
 function distExprHtml() {
   var on = S.phase === 'foil';
-  return '<div class="expr-wrap" id="wrap"><svg id="arc" aria-hidden="true"><path id="arcp"/><path id="arcd" class="dots"/></svg><div class="expr">(<span class="t' + (on ? ' cA' : '') + '" data-t="blk"><i>x</i> ' + sgn(S.a) + '</span>)(<span class="t' + (on ? ' cB' : '') + '" data-t="x2"><i>x</i></span><span class="t' + (on ? ' cC' : '') + '" data-t="b">' + sgn(S.b) + '</span>)</div></div>';
+  return '<div class="expr-wrap" id="wrap"><svg id="arc" aria-hidden="true"><path id="arcp"/><path id="arcd" class="dots"/></svg><div class="expr" role="img" aria-label="' + sayFactors() + '">(<span class="t' + (on ? ' cA' : '') + '" data-t="blk"><i>x</i> ' + sgn(S.a) + '</span>)(<span class="t' + (on ? ' cB' : '') + '" data-t="x2"><i>x</i></span><span class="t' + (on ? ' cC' : '') + '" data-t="b">' + sgn(S.b) + '</span>)</div></div>';
 }
 function distWorkHtml() {
   var a = S.a, b = S.b, z = S.dz, h = '<div class="work steps">';
@@ -643,8 +654,8 @@ function distWorkHtml() {
   if (z.stage === 'split') {
     h += '<p class="prompt">Multiply <span class="m">' + blk() + '</span> by each term of the other factor. What goes in the blanks?</p>' +
       '<form class="ans pieces split" data-form="split" autocomplete="off"><span class="m pjoin">=</span>' +
-      '<div class="ptop m"><input id="d1" class="num inB" type="text" aria-label="First blank" autocapitalize="off" autocorrect="off" spellcheck="false">' + blk() + '</div><span class="m pjoin">+</span>' +
-      '<div class="ptop m"><input id="d2" class="num inC" type="text" aria-label="Second blank" autocapitalize="off" autocorrect="off" spellcheck="false">' + blk() + '</div>' +
+      '<div class="ptop m"><input id="d1" class="num inB" type="text" aria-label="First blank: what multiplies the quantity x ' + sayNum(a) + '" autocapitalize="off" autocorrect="off" spellcheck="false">' + blk() + '</div><span class="m pjoin">+</span>' +
+      '<div class="ptop m"><input id="d2" class="num inC" type="text" aria-label="Second blank: what multiplies the quantity x ' + sayNum(a) + '" autocapitalize="off" autocorrect="off" spellcheck="false">' + blk() + '</div>' +
       '<div class="pchk wide"><button type="submit" class="btn primary small">Check</button></div></form>' +
       '<p class="hint">Use <code>-</code> for negatives.</p>' + msgHtml(z.miss >= 2 ? '<button type="button" class="btn quiet" data-act="showsplit">Show me</button>' : '');
     return h + '</div>';
@@ -661,7 +672,7 @@ function distWorkHtml() {
   }
   function check(which) {
     if (z.done[which]) return '<span></span>';
-    return '<div class="pchk"><button type="submit" form="' + (which === 'p1' ? 'pf1' : 'pf2') + '" class="btn primary small"' + (locked(which) ? ' disabled' : '') + '>Check</button></div>';
+    return '<div class="pchk"><button type="submit" form="' + (which === 'p1' ? 'pf1' : 'pf2') + '" class="btn primary small" aria-label="Check ' + (which === 'p1' ? 'x' : fmtn(b)) + ' times the quantity x ' + sayNum(a) + '"' + (locked(which) ? ' disabled' : '') + '>Check</button></div>';
   }
   var joinTop = b > 0 ? '+' : '';
   h += '<p class="prompt">Distribute each piece.</p><div class="pieces" id="pieces"><svg id="parc" aria-hidden="true"><path id="parcp"/><path id="parcd" class="dots"/></svg>' +
@@ -721,7 +732,7 @@ function drawPieceArcs() {
     var el = get(n); if (!el) return;
     el.classList.add('ol');
     var t = el.getBoundingClientRect(), bx = t.left + t.width / 2 - r.left;
-    dd += 'M' + ax.toFixed(1) + ' ' + y0.toFixed(1) + ' Q' + ((ax + bx) / 2).toFixed(1) + ' ' + (y0 - 18 - 10 * i).toFixed(1) + ' ' + bx.toFixed(1) + ' ' + y0.toFixed(1);
+    dd += 'M' + ax.toFixed(1) + ' ' + y0.toFixed(1) + ' Q' + ((ax + bx) / 2).toFixed(1) + ' ' + (y0 - m.height * (0.8 + 0.45 * i)).toFixed(1) + ' ' + bx.toFixed(1) + ' ' + y0.toFixed(1);
     pts.push([bx, y0]);
   });
   var cls = which === 'p1' ? 'sB' : 'sC';
@@ -734,7 +745,7 @@ function announce() {
   var t = S.msg ? S.msg.text
     : S.phase === 'pick' && !S.pred.X ? 'All four terms are filled in. First, a prediction.'
     : S.phase === 'pick' && !S.lastPick ? 'All four terms are filled in. Now simplify: choose the two terms that can be combined.'
-    : S.phase === 'done' ? (S.shownFinal ? 'Here is the simplified form.' : 'Correct.') : '';
+    : S.phase === 'done' ? (S.shownFinal ? 'Here is the answer.' : 'Correct.') + (S.levelNote === 'up' ? ' Three clean problems in a row. The next one has fewer steps.' : S.levelNote === 'down' ? ' The next problem brings back more steps.' : '') : '';
   live.textContent = '';
   if (t) setTimeout(function () { live.textContent = t; }, 60);
 }
@@ -747,9 +758,9 @@ function render(user) {
   var h;
   if (G.mode === 'factor') h = statusHtml() + factorHtml();
   else {
-  h = statusHtml() + '<section class="panel' + (M === 'dist' ? ' dist' : '') + '"' + (act ? ' data-step="' + act + '"' : '') + '>';
+  h = statusHtml() + '<section class="panel' + (M === 'dist' ? ' dist' : '') + '"' + (act ? ' data-step="' + act + '"' : '') + '><h2 class="sr-only">Problem</h2>';
   if (M === 'dist') h += distExprHtml();
-  else h += '<div class="expr-wrap' + (M === 'foil' ? '' : ' flat') + '" id="wrap"><svg id="arc" aria-hidden="true"><path id="arcp"/><path id="arcd" class="dots"/></svg><div class="expr">(' + term('x1', '<i>x</i>') + term('a', sn(a)) + ')(' + term('x2', '<i>x</i>') + term('b', sn(b)) + ')</div></div>';
+  else h += '<div class="expr-wrap' + (M === 'foil' ? '' : ' flat') + '" id="wrap"><svg id="arc" aria-hidden="true"><path id="arcp"/><path id="arcd" class="dots"/></svg><div class="expr" role="img" aria-label="' + sayFactors() + '">(' + term('x1', '<i>x</i>') + term('a', sn(a)) + ')(' + term('x2', '<i>x</i>') + term('b', sn(b)) + ')</div></div>';
   if (M === 'box') h += boxHtml(act, d);
   if (M === 'foil') h += '<div class="letters" role="group" aria-label="FOIL steps">' + ORDER.map(function (k) {
     var st = S.steps[k];
@@ -859,7 +870,7 @@ function graphView(w) {
   var it = function (t) { return t.replace(/x/g, '<i>x</i>'); };
   return '<div class="graph"' + (w ? ' style="margin-top:1rem"' : '') + '><h3>' + (w ? 'Your answer next to the original' : 'Two ways to write it, one curve') + '</h3><div class="legend"><span><i class="sw-band"></i><span class="m">y = ' + it('(x ' + sn(a) + ')(x ' + sn(b) + ')') + '</span></span><span><i class="sw-thin' + (w ? ' wrong' : '') + '"></i><span class="m">' + (w ? 'your answer: ' : '') + 'y = ' + it(poly(w || [p, s, 1])) + '</span></span></div>' +
     (w ? '' : '<p class="pre">The thin line sits exactly on top of the thick band, so both forms give the same y for every x. The marked points are where the curve crosses the x-axis and the y-axis. Knowing these is helpful for plotting the curve yourself.</p>') +
-    (w ? '' : '<div id="dwrap" hidden><div id="dcalc"></div><p class="cap">This is a live Desmos graph. Drag to move it, and pinch or scroll to zoom. Open the full calculator to edit the equations or hear the graph.</p><p class="row"><button type="button" class="btn quiet" data-act="expand" aria-expanded="false">Open the full calculator</button></p></div><div id="dfallback">') +
+    (w ? '' : '<div id="dwrap" hidden><div id="dcalc" role="group" aria-label="Interactive Desmos graph of both forms"></div><p class="cap">This is a live Desmos graph. Drag to move it, and pinch or scroll to zoom. Open the full calculator to edit the equations or hear the graph.</p><p class="row"><button type="button" class="btn quiet" data-act="expand" aria-expanded="false">Open the full calculator</button></p></div><div id="dfallback">') +
     (w ? '' : '<a class="glink" href="https://www.desmos.com/calculator" target="_blank" rel="noopener" data-act="desmos" title="Click to copy the equations and open Desmos" aria-label="Graph of the factored form and the simplified form. The two curves overlap exactly. Activate to copy both equations and open Desmos in a new tab.">') +
     '<svg viewBox="0 0 ' + W + ' ' + H + '"' + (w ? ' role="img" aria-label="Graph of the original product and your answer. The two curves do not match."' : ' aria-hidden="true"') + '>' + o + '</svg>' + (w ? '' : '</a>') +
     (w ? '<p>If your answer equalled the original, the red line would sit on the blue band everywhere. Where it leaves the band, the two give different values.</p></div>'
@@ -922,7 +933,7 @@ function drawArc() {
     var wr = wrap.getBoundingClientRect(), from = fromEl.getBoundingClientRect(), to = toEl.getBoundingClientRect();
     var ax = from.left + from.width / 2 - wr.left, bx = to.left + to.width / 2 - wr.left, y0 = from.top - 1 - wr.top, col = second ? 'var(--o)' : 'var(--f)';
     path.style.stroke = col;
-    path.setAttribute('d', 'M' + ax.toFixed(1) + ' ' + y0.toFixed(1) + ' Q' + ((ax + bx) / 2).toFixed(1) + ' ' + (y0 - 38).toFixed(1) + ' ' + bx.toFixed(1) + ' ' + y0.toFixed(1));
+    path.setAttribute('d', 'M' + ax.toFixed(1) + ' ' + y0.toFixed(1) + ' Q' + ((ax + bx) / 2).toFixed(1) + ' ' + (y0 - from.height * 0.75).toFixed(1) + ' ' + bx.toFixed(1) + ' ' + y0.toFixed(1));
     setDots(dotPath([[ax, y0], [bx, y0]]), col);
     return;
   }
@@ -933,7 +944,7 @@ function drawArc() {
   var r2 = wrap.querySelector('[data-t="' + d.t[1] + '"]').getBoundingClientRect();
   var above = d.t[0] === 'x1';
   var x1 = r1.left + r1.width / 2 - w.left, x2 = r2.left + r2.width / 2 - w.left;
-  var y = (above ? r1.top - 1 : r1.bottom + 1) - w.top, cy = y + (above ? -44 : 44);
+  var y = (above ? r1.top - 1 : r1.bottom + 1) - w.top, cy = y + (above ? -1 : 1) * r1.height * 0.8;
   path.setAttribute('d', 'M' + x1.toFixed(1) + ' ' + y.toFixed(1) + ' Q' + ((x1 + x2) / 2).toFixed(1) + ' ' + cy.toFixed(1) + ' ' + x2.toFixed(1) + ' ' + y.toFixed(1));
   setDots(dotPath([[x1, y], [x2, y]]));
 }
@@ -972,7 +983,13 @@ if (typeof document !== 'undefined') {
       if (calc) { calc.updateSettings({ expressions: big, keypad: big, settingsMenu: big }); if (calc.resize) calc.resize(); }
       return;
     }
-    if (act === 'method') { G.method = el.getAttribute('data-v'); newProblem(true, true); return; }
+    if (act === 'method') {
+      G.method = el.getAttribute('data-v'); newProblem(true, true);
+      var lv = document.getElementById('live'), mname = { foil: 'FOIL', box: 'Area', dist: 'Distribute' }[G.method];
+      if (lv) setTimeout(function () { lv.textContent = 'Method: ' + mname + '. Same problem.'; }, 120);
+      var mb = document.querySelector('.meth[aria-pressed="true"]'); if (mb) mb.focus();
+      return;
+    }
     if (act === 'showsplit') { S.missed = true; S.dz.stage = 'pieces'; S.dz.tried = []; S.msg = { kind: 'info', text: 'The factor (x ' + sgn(S.a) + ') multiplies each of the terms.' }; render(true); return; }
     if (act === 'showpiece') { S.missed = true; if (!completePiece(el.getAttribute('data-p'))) S.msg = { kind: 'info', text: 'Here it is. Now the other piece.' }; render(true); return; }
     if (act === 'judge') { judge(el.getAttribute('data-v')); S.justPred = true; }
