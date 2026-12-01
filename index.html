@@ -165,6 +165,18 @@ form.ans input.inC { border-color: var(--o); color: var(--o); }
 .t.cA { background: color-mix(in srgb, var(--l) 14%, transparent); } .t.cB { background: color-mix(in srgb, var(--f) 14%, transparent); } .t.cC { background: color-mix(in srgb, var(--o) 14%, transparent); }
 .dist #arc path { stroke: var(--l); }
 .dline { font-size: 1.25rem; }
+.pieces { position: relative; display: grid; grid-template-columns: auto auto auto auto; justify-content: center; align-items: center; gap: 0.3rem 0.6rem; padding-top: 2.4rem; font-size: 1.3rem; }
+.pieces .ptop, .pieces .parrow, .pieces .pbot { text-align: center; }
+.parrow { color: var(--muted); font-size: 1rem; line-height: 1; }
+.pjoin { text-align: center; min-width: 0.8rem; }
+form.ans.pform { flex-direction: column; align-items: center; gap: 0.35rem; }
+form.ans.pform input { flex: 0 0 auto; width: 6.5rem; font-size: 1.15rem; text-align: center; }
+.pans { display: inline-block; border: 2px solid; border-radius: 0.5rem; padding: 0.15rem 0.6rem; white-space: nowrap; }
+.pans.inB { border-color: var(--f); color: var(--f); } .pans.inC { border-color: var(--o); color: var(--o); }
+#parc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+#parc path { fill: none; stroke-width: 2; stroke-linecap: round; }
+.sB { stroke: var(--f); } .sC { stroke: var(--o); }
+.hint .sq { margin-right: 0.4rem; }
 .dlines { font-size: 1.35rem; margin: 0 0 0.75rem; }
 .now { border-bottom: 2px solid currentColor; padding-bottom: 0.1rem; }
 .terms.plain .slot small { display: none; }
@@ -209,7 +221,7 @@ form.ans input.num { flex: 0 1 4.5rem; width: 4.5rem; }
 <script>
 var ORDER = ['F', 'O', 'I', 'L'];
 var NAMES = { F: 'First', O: 'Outer', I: 'Inner', L: 'Last' };
-var S = {};
+var S = {}, focusPiece = null;
 var G = { mode: 'foil', method: 'foil', foil: { level: 1, clean: 0, rough: 0, max: 3 }, factor: { level: 1, clean: 0, rough: 0, max: 2 } };
 
 function rnd() { var n = 1 + Math.floor(Math.random() * 12); return Math.random() < 0.5 ? -n : n; }
@@ -288,7 +300,8 @@ function newProblem(user, keep) {
   var kind = Math.random();
   if (kind < 0.25) S.b = S.a; else if (kind < 0.375) S.b = -S.a;
   if (keep && ka) { S.a = ka; S.b = kb; }
-  S.dz = { stage: 'split', miss: 0, pm: 0, tried: [] };
+  S.dz = { stage: 'split', miss: 0, done: { p1: false, p2: false }, pm: { p1: 0, p2: 0 }, tried: [] };
+  focusPiece = null;
   S.pred = { L: Math.random() < 0.5 ? 'skip' : null, X: Math.random() < 0.5 ? 'skip' : null, gx: null, gy: null };
   makeOptions();
   S.level = G[G.mode].level; S.fourTried = []; S.fourMisses = 0;
@@ -625,40 +638,70 @@ function distWorkHtml() {
       '<p class="hint">Use <code>-</code> for negatives.</p>' + msgHtml(z.miss >= 2 ? '<button type="button" class="btn quiet" data-act="showsplit">Show me</button>' : '');
     return h + '</div>';
   }
-  var first = z.stage === 'p1';
-  h += '<p class="dlines m">= ' + (first ? '<span class="now">' + p1 + '</span>' : it(poly([0, a, 1]))) + join + (first ? p2 : '<span class="now">' + p2 + '</span>') + '</p>';
-  var who = first ? '<span class="cB m"><i>x</i></span>' : '<span class="cC m">' + fmtn(b) + '</span>';
-  var piece = first ? p1 : (b < 0 ? '−' : '') + p2;
-  h += '<p class="prompt">Now distribute the ' + who + ': <span class="m">' + piece + ' =</span></p>' + inputHtml((first ? 'x' : fmtn(b)) + ' times (x ' + sgn(a) + ')', !first) +
-    msgHtml(z.pm >= 2 ? '<button type="button" class="btn quiet" data-act="showpiece">Show me</button>' : '') + triedHtml(z.tried);
+  function top(which) {
+    var mult = which === 'p1' ? '<span class="t cB" data-pt="p1m"><i>x</i></span>' : '<span class="t cC" data-pt="p2m">' + (b < 0 ? '− ' : '') + Math.abs(b) + '</span>';
+    return '<div class="ptop m">' + mult + '<span class="cA">(</span><span class="t cA" data-pt="' + which + 'i1"><i>x</i></span><span class="t cA" data-pt="' + which + 'i2">' + sgn(a) + '</span><span class="cA">)</span></div>';
+  }
+  function bottom(which) {
+    var first = which === 'p1', col = first ? 'inB' : 'inC';
+    if (z.done[which]) return '<div class="pbot"><span class="pans m ' + col + '">' + it(first ? poly([0, a, 1]) : poly([a * b, b, 0])) + '</span></div>';
+    return '<div class="pbot"><form class="ans pform" data-form="piece" data-p="' + which + '" autocomplete="off"><input id="' + (first ? 'a1' : 'a2') + '" class="' + col + '" type="text" aria-label="' + (first ? 'x' : fmtn(b)) + ' times (x ' + sgn(a) + ')" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="submit" class="btn primary small">Check</button></form></div>';
+  }
+  var joinTop = b > 0 ? '+' : '';
+  h += '<p class="prompt">Distribute each piece.</p><div class="pieces" id="pieces"><svg id="parc" aria-hidden="true"><path id="parcp"/></svg>' +
+    '<span class="m pjoin">=</span>' + top('p1') + '<span class="m pjoin">' + joinTop + '</span>' + top('p2') +
+    '<span></span><div class="parrow" aria-hidden="true">↓</div><span></span><div class="parrow" aria-hidden="true">↓</div>' +
+    '<span class="m pjoin">=</span>' + bottom('p1') + '<span class="m pjoin">' + joinTop + '</span>' + bottom('p2') + '</div>' +
+    '<p class="hint"><button type="button" class="btn sq small" tabindex="0" data-act="sq" aria-label="Insert squared">x²</button> For x squared, type <code>x^2</code> or use the button. Use <code>-</code> for negatives.</p>';
+  var stuck = !z.done.p1 && z.pm.p1 >= 2 ? 'p1' : !z.done.p2 && z.pm.p2 >= 2 ? 'p2' : '';
+  h += msgHtml(stuck ? '<button type="button" class="btn quiet" data-act="showpiece" data-p="' + stuck + '">Show me</button>' : '') + triedHtml(z.tried);
   return h + '</div>';
 }
 function checkSplit(v1, v2) {
   var z = S.dz, b = S.b, norm = function (v) { return String(v).toLowerCase().replace(/\s+/g, '').replace(/[−–—]/g, '-'); };
   var t1 = norm(v1), t2 = norm(v2), isX = function (t) { return t === 'x' || t === '1x' || t === '+x'; };
   if (!t1 || !t2) { S.msg = { kind: 'bad', text: 'Fill in both blanks.' }; return; }
-  if ((isX(t1) && toInt(t2) === b) || (isX(t2) && toInt(t1) === b)) { z.stage = 'p1'; z.tried = []; S.msg = { kind: 'good', text: 'Yes. The factor (x ' + sgn(S.a) + ') multiplies each of the terms.' }; return; }
+  if ((isX(t1) && toInt(t2) === b) || (isX(t2) && toInt(t1) === b)) { z.stage = 'pieces'; z.tried = []; S.msg = { kind: 'good', text: 'Yes. The factor (x ' + sgn(S.a) + ') multiplies each of the terms.' }; return; }
   z.miss++; S.missed = true;
   var n = isX(t1) ? toInt(t2) : isX(t2) ? toInt(t1) : null;
   S.msg = { kind: 'bad', text: n !== null && n === -b ? 'Close. Keep the sign with the number.' : 'Not quite. The other factor is (x ' + sgn(b) + '). Its two terms go in the blanks.' };
 }
-function finishPiece() {
+function completePiece(which) {
   var z = S.dz;
-  if (z.stage === 'p1') { S.steps.F.done = true; S.steps.I.done = true; z.stage = 'p2'; z.pm = 0; z.tried = []; return false; }
-  S.steps.O.done = true; S.steps.L.done = true; S.phase = 'pick'; S.msg = null; return true;
+  z.done[which] = true;
+  if (which === 'p1') { S.steps.F.done = true; S.steps.I.done = true; } else { S.steps.O.done = true; S.steps.L.done = true; }
+  if (z.done.p1 && z.done.p2) { S.phase = 'pick'; S.msg = null; return true; }
+  return false;
 }
-function checkPiece(raw) {
-  var z = S.dz, a = S.a, b = S.b, first = z.stage === 'p1', p = parse(raw);
+function checkPiece(raw, which) {
+  var z = S.dz, a = S.a, b = S.b, first = which === 'p1', p = parse(raw);
+  if (z.done[which]) return;
   if (p.err) { S.msg = { kind: 'bad', text: readErr(p.err) }; return; }
   var want = first ? [0, a, 1] : [a * b, b, 0];
   if (!p.other && p.c[0] === want[0] && p.c[1] === want[1] && p.c[2] === want[2]) {
-    if (!finishPiece()) S.msg = { kind: 'good', text: 'Yes. Now the other piece.' };
+    if (!completePiece(which)) S.msg = { kind: 'good', text: 'Yes. Now the other piece.' };
     return;
   }
-  if (z.tried.some(function (x) { return x.norm === p.norm; })) { S.msg = { kind: 'bad', text: 'You already tried that one.' }; return; }
-  z.tried.push({ norm: p.norm, show: pretty(raw) }); z.pm++; S.missed = true;
+  var key = which + ':' + p.norm;
+  if (z.tried.some(function (x) { return x.norm === key; })) { S.msg = { kind: 'bad', text: 'You already tried that one.' }; return; }
+  z.tried.push({ norm: key, show: pretty(raw) }); z.pm[which]++; S.missed = true;
   var m = first ? 'x' : fmtn(b), sizes = !p.other && Math.abs(p.c[0]) === Math.abs(want[0]) && Math.abs(p.c[1]) === Math.abs(want[1]) && Math.abs(p.c[2]) === Math.abs(want[2]);
   S.msg = { kind: 'bad', text: sizes ? (first ? 'Right sizes. Check the sign of x · ' + fac(a) + '.' : 'Right sizes. Check the signs: you are multiplying by ' + m + '.') : 'Not quite. Multiply ' + m + ' by each term inside the parentheses: ' + m + ' · x, then ' + m + ' · ' + fac(a) + '.' };
+}
+function drawPieceArcs() {
+  var box = document.getElementById('pieces'), path = document.getElementById('parcp');
+  if (!box || !path) return;
+  var z = S.dz, which = focusPiece && !z.done[focusPiece] ? focusPiece : !z.done.p1 ? 'p1' : !z.done.p2 ? 'p2' : null;
+  if (!which) { path.setAttribute('d', ''); return; }
+  var r = box.getBoundingClientRect(), q = function (n) { var el = box.querySelector('[data-pt="' + which + n + '"]'); return el ? el.getBoundingClientRect() : null; };
+  var m = q('m'), dd = '';
+  if (!m) return;
+  ['i1', 'i2'].forEach(function (n, i) {
+    var t = q(n); if (!t) return;
+    var ax = m.left + m.width / 2 - r.left, bx = t.left + t.width / 2 - r.left, y0 = m.top - 4 - r.top;
+    dd += 'M' + ax.toFixed(1) + ' ' + y0.toFixed(1) + ' Q' + ((ax + bx) / 2).toFixed(1) + ' ' + (y0 - 16 - 10 * i).toFixed(1) + ' ' + bx.toFixed(1) + ' ' + y0.toFixed(1);
+  });
+  path.setAttribute('d', dd); path.setAttribute('class', which === 'p1' ? 'sB' : 'sC');
 }
 function announce() {
   var live = document.getElementById('live');
@@ -741,7 +784,7 @@ function render(user) {
   Array.prototype.forEach.call(document.querySelectorAll('button:not([disabled])'), function (b) { b.tabIndex = 0; });
   drawArc();
   announce();
-  var inp = document.getElementById('fs') || document.getElementById('ans') || document.getElementById('fm') || document.getElementById('d1'), tgt = inp;
+  var inp = document.getElementById('fs') || document.getElementById('ans') || document.getElementById('fm') || document.getElementById('d1') || document.getElementById(focusPiece === 'p2' ? 'a2' : 'a1') || document.getElementById('a1') || document.getElementById('a2'), tgt = inp;
   if (!tgt && user) {
     var root = document.getElementById('app'), pq = root.querySelector('.opt:not([disabled])');
     if (pq && (S.phase !== 'done' || S.justPred)) tgt = pq;
@@ -841,6 +884,7 @@ function mountDesmos() {
   } catch (err) { wrap.hidden = true; if (fb) fb.hidden = false; calc = null; }
 }
 function drawArc() {
+  drawPieceArcs();
   var wrap = document.getElementById('wrap'), path = document.getElementById('arcp');
   if (!wrap || !path) return;
   var meth = S.level === 1 ? G.method : 'none';
@@ -870,7 +914,9 @@ if (typeof document !== 'undefined') {
     if (!el) return;
     var act = el.getAttribute('data-act'), k = el.getAttribute('data-k');
     if (act === 'sq') {
-      var inp = document.getElementById('ans') || document.getElementById('fs'), s = inp.selectionStart == null ? inp.value.length : inp.selectionStart, en = inp.selectionEnd == null ? s : inp.selectionEnd;
+      var inp = document.getElementById('ans') || document.getElementById('fs') || document.getElementById(focusPiece === 'p2' ? 'a2' : 'a1') || document.getElementById('a2');
+      if (!inp) return;
+      var s = inp.selectionStart == null ? inp.value.length : inp.selectionStart, en = inp.selectionEnd == null ? s : inp.selectionEnd;
       var ins = /x$/i.test(inp.value.slice(0, s)) ? '²' : 'x²';
       var head = tidy(inp.value.slice(0, s) + ins);
       inp.value = tidy(inp.value.slice(0, s) + ins + inp.value.slice(en));
@@ -896,8 +942,8 @@ if (typeof document !== 'undefined') {
       return;
     }
     if (act === 'method') { G.method = el.getAttribute('data-v'); newProblem(true, true); return; }
-    if (act === 'showsplit') { S.missed = true; S.dz.stage = 'p1'; S.dz.tried = []; S.msg = { kind: 'info', text: 'The factor (x ' + sgn(S.a) + ') multiplies each of the terms.' }; render(true); return; }
-    if (act === 'showpiece') { S.missed = true; if (!finishPiece()) S.msg = { kind: 'info', text: 'Here it is. Now the other piece.' }; render(true); return; }
+    if (act === 'showsplit') { S.missed = true; S.dz.stage = 'pieces'; S.dz.tried = []; S.msg = { kind: 'info', text: 'The factor (x ' + sgn(S.a) + ') multiplies each of the terms.' }; render(true); return; }
+    if (act === 'showpiece') { S.missed = true; if (!completePiece(el.getAttribute('data-p'))) S.msg = { kind: 'info', text: 'Here it is. Now the other piece.' }; render(true); return; }
     if (act === 'judge') { judge(el.getAttribute('data-v')); S.justPred = true; }
     else if (act === 'pred') { predict(el.getAttribute('data-q'), el.getAttribute('data-v')); S.justPred = true; }
     else if (act === 'step') { S.active = k; S.msg = null; }
@@ -935,7 +981,7 @@ if (typeof document !== 'undefined') {
   });
   var tidyInput = function (e) {
     var t = e.target;
-    if ((t.id !== 'ans' && t.id !== 'fs') || e.isComposing) return;
+    if (['ans', 'fs', 'a1', 'a2'].indexOf(t.id) < 0 || e.isComposing) return;
     var next = tidy(t.value);
     if (next === t.value) return;
     var pos = t.selectionStart == null ? t.value.length : t.selectionStart;
@@ -944,18 +990,26 @@ if (typeof document !== 'undefined') {
     var at = Math.min(head.length, next.length);
     t.setSelectionRange(at, at);
   };
+  app.addEventListener('focusin', function (e) {
+    if (e.target.id === 'a1' || e.target.id === 'a2') { focusPiece = e.target.id === 'a1' ? 'p1' : 'p2'; drawPieceArcs(); }
+  });
   app.addEventListener('input', tidyInput);
   app.addEventListener('compositionend', tidyInput);
   app.addEventListener('submit', function (e) {
     e.preventDefault();
     var form = e.target.getAttribute('data-form'), val = function (id) { var x = document.getElementById(id); return x ? x.value : ''; };
+    if (form === 'piece') {
+      var which = e.target.getAttribute('data-p'), pid = which === 'p1' ? 'a1' : 'a2', pv = val(pid);
+      checkPiece(pv, which); render(true);
+      var pi = document.getElementById(pid); if (pi && S.msg && S.msg.kind === 'bad' && parse(pv).err) pi.value = pv;
+      return;
+    }
     if (form === 'split') { checkSplit(val('d1'), val('d2')); render(true); return; }
     if (form === 'pair') { checkPair(val('fm'), val('fn')); render(true); return; }
     if (form === 'expand') { var ev = val('fs'); checkExpand(ev); render(true); var ei = document.getElementById('fs'); if (ei && S.msg && S.msg.kind === 'bad' && parse(ev).err) ei.value = ev; return; }
     var v = val('ans');
     if (form === 'factored') { checkFactored(v); render(true); if (S.msg && /^Write it like/.test(S.msg.text)) { var fi = document.getElementById('ans'); if (fi) fi.value = v; } return; }
-    if (S.phase === 'foil' && S.level === 1 && G.method === 'dist') checkPiece(v);
-    else if (S.phase === 'foil') checkStep(v); else if (S.phase === 'four') checkFour(v); else checkFinal(v);
+    if (S.phase === 'foil') checkStep(v); else if (S.phase === 'four') checkFour(v); else checkFinal(v);
     var keep = S.msg && S.msg.kind === 'bad' && parse(v).err;
     render(true);
     if (keep) { var inp = document.getElementById('ans'); if (inp) inp.value = v; }
