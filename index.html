@@ -245,7 +245,7 @@ function parse(raw) {
   s = s.replace(/\+-|-\+/g, '-').replace(/--/g, '+');
   var parts = s.match(/[+-]?[^+-]+/g);
   if (!parts || parts.join('') !== s) return { err: 'read' };
-  var c = [0, 0, 0], other = false, n1 = 0, single = null;
+  var c = [0, 0, 0], other = false, n1 = 0, single = null, terms = [];
   for (var i = 0; i < parts.length; i++) {
     var m = /^([+-]?)(\d*)(?:x\^(\d+)|(x))?$/.exec(parts[i]);
     if (!m) return { err: 'read' };
@@ -255,8 +255,9 @@ function parse(raw) {
     if (pow > 2) other = true; else c[pow] += coef;
     if (pow === 1) n1++;
     single = { pow: pow, coef: coef };
+    terms.push(pow + ':' + coef);
   }
-  return { c: c, other: other, n: parts.length, n1: n1, single: single, norm: s };
+  return { c: c, other: other, n: parts.length, n1: n1, single: single, norm: s, terms: terms };
 }
 function readErr(e) {
   if (e.indexOf(' ') > 0) return e;
@@ -375,8 +376,10 @@ function checkFour(raw) {
   if (p.err) { S.msg = { kind: 'bad', text: readErr(p.err) }; return; }
   var eq = !p.other && p.c[0] === want[0] && p.c[1] === want[1] && p.c[2] === want[2];
   if (eq) {
+    if (p.n1 <= 1 && p.n <= 3) { ORDER.forEach(function (k) { S.steps[k].done = true; }); finish(); return; }
+    var need = ['2:1', '1:' + S.b, '1:' + S.a, '0:' + (S.a * S.b)].sort().join(' ');
+    if (p.terms.slice().sort().join(' ') !== need) { S.msg = { kind: 'bad', text: "That adds up to the right total, but these aren't the four separate products. Write First, Outer, Inner, and Last, one term each." }; return; }
     ORDER.forEach(function (k) { S.steps[k].done = true; });
-    if (p.n1 <= 1 && p.n <= 3) { finish(); return; }
     S.phase = 'final'; S.msg = { kind: 'good', text: 'All four products are right. Now combine the like terms.' };
     return;
   }
@@ -620,7 +623,7 @@ function render(user) {
     h += '</div>';
   }
   if (S.phase === 'four') {
-    h += '<div class="work"><p class="prompt">Write all four products, added together.</p>' + inputHtml('All four products') +
+    h += '<div class="work"><p class="prompt">Write the product as four separate terms. You\'ll combine them in the next step.</p>' + inputHtml('All four products') +
       msgHtml(S.fourMisses >= 2 ? '<button type="button" class="btn quiet" data-act="showfour">Show me</button>' : '') + triedHtml(S.fourTried) + '</div>';
   }
   h += '</section>';
