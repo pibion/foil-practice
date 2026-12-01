@@ -165,15 +165,17 @@ form.ans input.inC { border-color: var(--o); color: var(--o); }
 .t.cA { background: color-mix(in srgb, var(--l) 14%, transparent); } .t.cB { background: color-mix(in srgb, var(--f) 14%, transparent); } .t.cC { background: color-mix(in srgb, var(--o) 14%, transparent); }
 .dist #arc path { stroke: var(--l); }
 .dline { font-size: 1.25rem; }
-.pieces { position: relative; display: grid; grid-template-columns: auto auto auto auto; justify-content: center; align-items: center; gap: 0.3rem 0.6rem; padding-top: 2.4rem; font-size: 1.3rem; }
+.pieces { position: relative; display: grid; grid-template-columns: auto auto auto auto; justify-content: center; align-items: center; gap: 0.3rem clamp(0.25rem, 1.5vw, 0.6rem); padding-top: 2.4rem; font-size: clamp(0.9rem, 4.3vw, 1.3rem); }
+.pieces .ptop { white-space: nowrap; }
+.pieces .t { padding: 0 0.12em; }
 .pieces .ptop, .pieces .parrow, .pieces .pbot { text-align: center; }
 .parrow { color: var(--muted); font-size: 1rem; line-height: 1; }
 .pjoin { text-align: center; min-width: 0.8rem; }
 form.ans.pform { justify-content: center; }
 .pchk { text-align: center; }
 .pieces input:disabled, .pieces button:disabled { opacity: 0.4; cursor: default; }
-form.ans.pform input { flex: 0 0 auto; width: 6.5rem; font-size: 1.15rem; text-align: center; }
-.pans { display: inline-block; border: 2px solid; border-radius: 0.5rem; padding: 0.15rem 0.6rem; white-space: nowrap; }
+form.ans.pform input { flex: 0 0 auto; width: clamp(4.6rem, 27vw, 6.5rem); font-size: clamp(0.95rem, 4.3vw, 1.15rem); text-align: center; padding-left: 0.3rem; padding-right: 0.3rem; }
+.pans { display: inline-block; border: 2px solid; border-radius: 0.5rem; padding: 0.15rem 0.4em; white-space: nowrap; }
 .pans.inB { border-color: var(--f); color: var(--f); } .pans.inC { border-color: var(--o); color: var(--o); }
 #parc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 #parc path { fill: none; stroke-width: 2; stroke-linecap: round; }
