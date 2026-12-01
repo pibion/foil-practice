@@ -169,7 +169,9 @@ form.ans input.inC { border-color: var(--o); color: var(--o); }
 .pieces .ptop, .pieces .parrow, .pieces .pbot { text-align: center; }
 .parrow { color: var(--muted); font-size: 1rem; line-height: 1; }
 .pjoin { text-align: center; min-width: 0.8rem; }
-form.ans.pform { flex-direction: column; align-items: center; gap: 0.35rem; }
+form.ans.pform { justify-content: center; }
+.pchk { text-align: center; }
+.pieces input:disabled, .pieces button:disabled { opacity: 0.4; cursor: default; }
 form.ans.pform input { flex: 0 0 auto; width: 6.5rem; font-size: 1.15rem; text-align: center; }
 .pans { display: inline-block; border: 2px solid; border-radius: 0.5rem; padding: 0.15rem 0.6rem; white-space: nowrap; }
 .pans.inB { border-color: var(--f); color: var(--f); } .pans.inC { border-color: var(--o); color: var(--o); }
@@ -642,16 +644,22 @@ function distWorkHtml() {
     var mult = which === 'p1' ? '<span class="t cB" data-pt="p1m"><i>x</i></span>' : '<span class="t cC" data-pt="p2m">' + (b < 0 ? '− ' : '') + Math.abs(b) + '</span>';
     return '<div class="ptop m">' + mult + '<span class="cA">(</span><span class="t cA" data-pt="' + which + 'i1"><i>x</i></span><span class="t cA" data-pt="' + which + 'i2">' + sgn(a) + '</span><span class="cA">)</span></div>';
   }
+  function locked(which) { return which === 'p2' && !z.done.p1; }
   function bottom(which) {
     var first = which === 'p1', col = first ? 'inB' : 'inC';
     if (z.done[which]) return '<div class="pbot"><span class="pans m ' + col + '">' + it(first ? poly([0, a, 1]) : poly([a * b, b, 0])) + '</span></div>';
-    return '<div class="pbot"><form class="ans pform" data-form="piece" data-p="' + which + '" autocomplete="off"><input id="' + (first ? 'a1' : 'a2') + '" class="' + col + '" type="text" aria-label="' + (first ? 'x' : fmtn(b)) + ' times (x ' + sgn(a) + ')" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="submit" class="btn primary small">Check</button></form></div>';
+    return '<div class="pbot"><form class="ans pform" id="' + (first ? 'pf1' : 'pf2') + '" data-form="piece" data-p="' + which + '" autocomplete="off"><input id="' + (first ? 'a1' : 'a2') + '" class="' + col + '" type="text"' + (locked(which) ? ' disabled' : '') + ' aria-label="' + (first ? 'x' : fmtn(b)) + ' times (x ' + sgn(a) + ')" autocapitalize="off" autocorrect="off" spellcheck="false"></form></div>';
+  }
+  function check(which) {
+    if (z.done[which]) return '<span></span>';
+    return '<div class="pchk"><button type="submit" form="' + (which === 'p1' ? 'pf1' : 'pf2') + '" class="btn primary small"' + (locked(which) ? ' disabled' : '') + '>Check</button></div>';
   }
   var joinTop = b > 0 ? '+' : '';
   h += '<p class="prompt">Distribute each piece.</p><div class="pieces" id="pieces"><svg id="parc" aria-hidden="true"><path id="parcp"/></svg>' +
     '<span class="m pjoin">=</span>' + top('p1') + '<span class="m pjoin">' + joinTop + '</span>' + top('p2') +
     '<span></span><div class="parrow" aria-hidden="true">↓</div><span></span><div class="parrow" aria-hidden="true">↓</div>' +
-    '<span class="m pjoin">=</span>' + bottom('p1') + '<span class="m pjoin">' + joinTop + '</span>' + bottom('p2') + '</div>' +
+    '<span class="m pjoin">=</span>' + bottom('p1') + '<span class="m pjoin">' + joinTop + '</span>' + bottom('p2') +
+    '<span></span>' + check('p1') + '<span></span>' + check('p2') + '</div>' +
     '<p class="hint"><button type="button" class="btn sq small" tabindex="0" data-act="sq" aria-label="Insert squared">x²</button> For x squared, type <code>x^2</code> or use the button. Use <code>-</code> for negatives.</p>';
   var stuck = !z.done.p1 && z.pm.p1 >= 2 ? 'p1' : !z.done.p2 && z.pm.p2 >= 2 ? 'p2' : '';
   h += msgHtml(stuck ? '<button type="button" class="btn quiet" data-act="showpiece" data-p="' + stuck + '">Show me</button>' : '') + triedHtml(z.tried);
@@ -675,7 +683,7 @@ function completePiece(which) {
 }
 function checkPiece(raw, which) {
   var z = S.dz, a = S.a, b = S.b, first = which === 'p1', p = parse(raw);
-  if (z.done[which]) return;
+  if (z.done[which] || (which === 'p2' && !z.done.p1)) return;
   if (p.err) { S.msg = { kind: 'bad', text: readErr(p.err) }; return; }
   var want = first ? [0, a, 1] : [a * b, b, 0];
   if (!p.other && p.c[0] === want[0] && p.c[1] === want[1] && p.c[2] === want[2]) {
