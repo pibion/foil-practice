@@ -1036,8 +1036,15 @@ if (typeof document !== 'undefined') {
       var pi = document.getElementById(pid); if (pi && S.msg && S.msg.kind === 'bad' && parse(pv).err) pi.value = pv;
       return;
     }
-    if (form === 'split') { checkSplit(val('d1'), val('d2')); render(true); return; }
-    if (form === 'pair') { checkPair(val('fm'), val('fn')); render(true); return; }
+    var hop = function (idA, idB) {
+      var A = document.getElementById(idA), B = document.getElementById(idB);
+      if (!A || !B) return false;
+      if (A.value.trim() && !B.value.trim()) { B.focus(); return true; }
+      if (!A.value.trim() && B.value.trim()) { A.focus(); return true; }
+      return false;
+    };
+    if (form === 'split') { if (hop('d1', 'd2')) return; checkSplit(val('d1'), val('d2')); render(true); return; }
+    if (form === 'pair') { if (hop('fm', 'fn')) return; checkPair(val('fm'), val('fn')); render(true); return; }
     if (form === 'expand') { var ev = val('fs'); checkExpand(ev); render(true); var ei = document.getElementById('fs'); if (ei && S.msg && S.msg.kind === 'bad' && parse(ev).err) ei.value = ev; return; }
     var v = val('ans');
     if (form === 'factored') { checkFactored(v); render(true); if (S.msg && /^Write it like/.test(S.msg.text)) { var fi = document.getElementById('ans'); if (fi) fi.value = v; } return; }
