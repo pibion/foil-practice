@@ -14,7 +14,8 @@ Wrong answers get a short nudge and are kept in an "already tried" list. A "Show
 
 ## Typing answers
 
-- For x squared, type `x^2` (it turns into x²) or use the x² button. `xx` and `x*x` also work.
+- For x squared, type `x^2`, `xx`, or `x*x` (each turns into x² as you type), or use the x² button.
+- `x2` is not read as x squared, because it could also mean 2 times x. The page asks which you meant.
 - Use `-` for negatives.
 - It's more polite to put the number in front of the variable: write `7x`, not `x*7`.
 

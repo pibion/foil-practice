@@ -190,33 +190,45 @@ function def(k) {
   return { t: ['a', 'b'], l: fac(a), r: fac(b), pow: 0, coef: a * b };
 }
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-function pretty(raw) { return raw.trim().replace(/\^2/g, '²').replace(/-/g, '−'); }
+var SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+function toSup(n) { return String(n).split('').map(function (d) { return SUP.charAt(+d); }).join(''); }
+function fromSup(t) { return t.split('').map(function (c) { return SUP.indexOf(c); }).join(''); }
+function tidy(v) {
+  v = v.replace(/\^(\d)/g, function (m, d) { return SUP.charAt(+d); });
+  return v.replace(/x[⁰¹²³⁴⁵⁶⁷⁸⁹]*(?:[*·×]?x[⁰¹²³⁴⁵⁶⁷⁸⁹]*)+/gi, function (run) {
+    var n = 0;
+    run.replace(/x([⁰¹²³⁴⁵⁶⁷⁸⁹]*)/gi, function (m, e) { n += e ? +fromSup(e) : 1; return m; });
+    return 'x' + (n === 1 ? '' : toSup(n));
+  });
+}
+function pretty(raw) { return tidy(raw.trim()).replace(/-/g, '−'); }
 
 function parse(raw) {
-  var s = raw.toLowerCase().replace(/\s+/g, '').replace(/[−–—]/g, '-').replace(/²/g, '^2')
-    .replace(/[()]/g, '').replace(/[·×]/g, '*');
-  s = s.replace(/x\*x/g, 'x^2');
+  var s = tidy(raw.toLowerCase().replace(/\s+/g, '').replace(/[−–—]/g, '-').replace(/[()]/g, '').replace(/[·×]/g, '*'));
+  s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, function (m) { return '^' + fromSup(m); });
   if (!s) return { err: 'empty' };
   var pm = /^([+-]?)x\*\(?([+-]?)(\d+)\)?$/.exec(raw.toLowerCase().replace(/\s+/g, '').replace(/[−–—]/g, '-').replace(/[·×]/g, '*'));
   if (pm) { var neg = (pm[1] === '-') !== (pm[2] === '-'); return { err: "It's more polite to put the number in front of the variable. Write " + (neg ? '−' : '') + pm[3] + 'x instead of x*' + (pm[2] === '-' ? '(−' + pm[3] + ')' : pm[3]) + ' to be a polite mathematician.' }; }
   var pn = /^[+-]?\d+\*x$/.exec(s);
   if (pn) return { err: 'You can leave out the multiplication sign. Write ' + pretty(s.replace('*', '')) + '.' };
   if (s.indexOf('*') >= 0) return { err: 'star' };
+  var amb = /x(\d+)/.exec(s);
+  if (amb) return { err: (amb[1] === '2' ? 'x2 could mean two things. For x squared, type x^2. For 2 times x, ' : 'For x times ' + amb[1] + ', ') + "it's more polite to put the number first: write " + amb[1] + 'x.' };
   s = s.replace(/\+-|-\+/g, '-').replace(/--/g, '+');
   var parts = s.match(/[+-]?[^+-]+/g);
   if (!parts || parts.join('') !== s) return { err: 'read' };
   var c = [0, 0, 0], other = false, n1 = 0, single = null;
   for (var i = 0; i < parts.length; i++) {
-    var m = /^([+-]?)(\d*)(?:(xx)|x\^(\d+)|x(\d)|(x))?$/.exec(parts[i]);
+    var m = /^([+-]?)(\d*)(?:x\^(\d+)|(x))?$/.exec(parts[i]);
     if (!m) return { err: 'read' };
-    var pow = m[3] ? 2 : m[4] ? +m[4] : m[5] ? +m[5] : m[6] ? 1 : 0;
+    var pow = m[3] ? +m[3] : m[4] ? 1 : 0;
     if (pow === 0 && m[2] === '') return { err: 'read' };
     var coef = (m[2] === '' ? 1 : +m[2]) * (m[1] === '-' ? -1 : 1);
     if (pow > 2) other = true; else c[pow] += coef;
     if (pow === 1) n1++;
     single = { pow: pow, coef: coef };
   }
-  return { c: c, other: other, n: parts.length, n1: n1, single: single, norm: s, bare: /x\d/.test(s) };
+  return { c: c, other: other, n: parts.length, n1: n1, single: single, norm: s };
 }
 function readErr(e) {
   if (e.indexOf(' ') > 0) return e;
@@ -249,7 +261,6 @@ function checkStep(raw) {
   if (t.pow === d.pow && t.coef === -d.coef) text = 'Right size, wrong sign. Look at the signs of the two pieces you are multiplying.';
   else if (t.coef === d.coef && t.pow !== d.pow) text = "The number is right. Check how many x's you are multiplying.";
   else text = 'Not quite. Multiply the two highlighted pieces.';
-  if (p.bare && d.pow === 1) text += " If you mean x times a number, it's more polite to put the number in front, like 7x.";
   S.msg = { kind: 'bad', text: text };
 }
 function kind(k) { return k === 'F' ? 'an x² term' : k === 'L' ? 'a plain number' : 'an x term'; }
@@ -298,7 +309,7 @@ function inputHtml(label) {
   return '<form class="ans" data-form="1" autocomplete="off"><input id="ans" type="text" aria-label="' + label + '" autocapitalize="off" autocorrect="off" spellcheck="false">' +
     '<button type="button" class="btn sq" tabindex="0" data-act="sq" aria-label="Insert squared">x²</button>' +
     '<button type="submit" class="btn primary">Check</button></form>' +
-    '<p class="hint">For x squared, type <code>x^2</code> (it turns into x²) or use the x² button. <code>xx</code> and <code>x*x</code> work too. Use <code>-</code> for negatives.</p>';
+    '<p class="hint">For x squared, type <code>x^2</code>, <code>xx</code>, or <code>x*x</code> (each turns into x²), or use the x² button. Use <code>-</code> for negatives.</p>';
 }
 function announce() {
   var live = document.getElementById('live');
@@ -479,8 +490,9 @@ if (typeof document !== 'undefined') {
     if (act === 'sq') {
       var inp = document.getElementById('ans'), s = inp.selectionStart == null ? inp.value.length : inp.selectionStart, en = inp.selectionEnd == null ? s : inp.selectionEnd;
       var ins = /x$/i.test(inp.value.slice(0, s)) ? '²' : 'x²';
-      inp.value = inp.value.slice(0, s) + ins + inp.value.slice(en);
-      inp.focus(); inp.setSelectionRange(s + ins.length, s + ins.length);
+      var head = tidy(inp.value.slice(0, s) + ins);
+      inp.value = tidy(inp.value.slice(0, s) + ins + inp.value.slice(en));
+      inp.focus(); inp.setSelectionRange(Math.min(head.length, inp.value.length), Math.min(head.length, inp.value.length));
       return;
     }
     if (act === 'copy' || act === 'desmos') {
@@ -521,14 +533,19 @@ if (typeof document !== 'undefined') {
     var n = items[(items.indexOf(el) + d + items.length) % items.length];
     if (n) { e.preventDefault(); n.focus(); }
   });
-  app.addEventListener('input', function (e) {
+  var tidyInput = function (e) {
     var t = e.target;
-    if (t.id !== 'ans' || t.value.indexOf('^2') < 0) return;
+    if (t.id !== 'ans' || e.isComposing) return;
+    var next = tidy(t.value);
+    if (next === t.value) return;
     var pos = t.selectionStart == null ? t.value.length : t.selectionStart;
-    var before = (t.value.slice(0, pos).match(/\^2/g) || []).length;
-    t.value = t.value.replace(/\^2/g, '²');
-    t.setSelectionRange(pos - before, pos - before);
-  });
+    var head = tidy(t.value.slice(0, pos));
+    t.value = next;
+    var at = Math.min(head.length, next.length);
+    t.setSelectionRange(at, at);
+  };
+  app.addEventListener('input', tidyInput);
+  app.addEventListener('compositionend', tidyInput);
   app.addEventListener('submit', function (e) {
     e.preventDefault();
     var v = document.getElementById('ans').value;
