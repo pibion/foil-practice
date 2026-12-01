@@ -6,13 +6,21 @@ A one-page practice tool for multiplying binomials of the form (x + a)(x + b), w
 
 ## How it works
 
-1. **FOIL, one letter at a time.** Choose F, O, I, or L. The two pieces being multiplied are highlighted, and you type their product and check it. A box model fills in alongside, one cell per product.
+1. **FOIL, one letter at a time.** Choose F, O, I, or L. The two pieces being multiplied are highlighted, and you type their product and check it.
 2. **Simplify.** Once all four terms are filled in, pick the two that can be combined, then write the full simplified expression.
 3. **See that they match.** A graph shows the factored form and the simplified form as the same curve. The graph is a live [Desmos](https://www.desmos.com/) graph that can be dragged, zoomed, and opened into the full calculator. If the simplified answer is wrong, the graph shows where the two differ.
 
 Some problems are perfect squares or differences of squares, with a note pointing out the pattern. Quick prediction questions (the sign of a term, where the curve crosses the axes) come before some steps.
 
 Wrong answers get a short nudge and are kept in an "already tried" list. A "Show me" button appears after two misses.
+
+## Three methods
+
+At the first level, a picker switches between three ways of organizing the same four products:
+
+- **FOIL:** choose First, Outer, Inner, or Last and multiply the highlighted pair.
+- **Box:** fill in a 2×2 area model, one cell at a time, then pick the two cells that combine.
+- **Distribute:** split the product into two pieces, such as x(x − 3) + 7(x − 3), then distribute each piece.
 
 ## Factor mode
 

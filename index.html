@@ -151,7 +151,20 @@ kbd { display: inline-block; font: 600 0.8125rem/1.5 var(--font-ui); color: var(
 .box td.corner { border: 0; color: var(--muted); }
 .box td.filled { border-style: solid; }
 .box td.on { border-color: var(--step); background: color-mix(in srgb, var(--step) 10%, var(--surface)); }
-.box td small { position: absolute; top: 0.1rem; left: 0.35rem; font: 700 0.7rem var(--font-ui); color: var(--step); }
+.box td { padding: 0; }
+.cell { display: block; width: 100%; min-height: 3rem; background: none; border: 0; border-radius: 0.4rem; font: inherit; color: inherit; padding: 0 0.4rem; }
+.cell:focus { outline: 3px solid var(--f); outline-offset: 2px; }
+.box td.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.box td.like { border-color: var(--good); background: color-mix(in srgb, var(--good) 12%, var(--surface)); }
+.methods { display: inline-flex; gap: 0.35rem; flex-wrap: wrap; }
+.meth[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.cA { color: var(--l); } .cB { color: var(--f); } .cC { color: var(--o); }
+.t.cA { background: color-mix(in srgb, var(--l) 14%, transparent); } .t.cB { background: color-mix(in srgb, var(--f) 14%, transparent); } .t.cC { background: color-mix(in srgb, var(--o) 14%, transparent); }
+.dist #arc path { stroke: var(--l); }
+.dline { font-size: 1.25rem; }
+.dlines { font-size: 1.35rem; margin: 0 0 0.75rem; }
+.now { border-bottom: 2px solid currentColor; padding-bottom: 0.1rem; }
+.terms.plain .slot small { display: none; }
 .q { font-size: 1.0625rem; margin: 0 0 0.6rem; }
 .opts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .opt:disabled { opacity: 0.55; text-decoration: line-through; cursor: default; }
@@ -161,7 +174,7 @@ kbd { display: inline-block; font: 600 0.8125rem/1.5 var(--font-ui); color: var(
 .note { margin: 0 0 0.9rem; padding: 0.6rem 0.8rem; border-left: 3px solid var(--good); background: color-mix(in srgb, var(--good) 8%, var(--surface)); border-radius: 0 0.5rem 0.5rem 0; }
 .modes { display: flex; gap: 0.5rem; }
 .mode[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.level { display: flex; align-items: center; gap: 0.75rem; margin: 0; color: var(--muted); font-size: 0.875rem; }
+.level { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.75rem; margin: 0; color: var(--muted); font-size: 0.875rem; }
 .btn.small { padding: 0.2rem 0.6rem; font-size: 0.8125rem; }
 .expr-wrap.flat { padding: 1.5rem 0 1rem; }
 .pairs { border-collapse: collapse; margin: 0 0 0.9rem; font-family: var(--font-math); font-size: 1.15rem; width: 100%; }
@@ -194,7 +207,7 @@ form.ans input.num { flex: 0 1 4.5rem; width: 4.5rem; }
 var ORDER = ['F', 'O', 'I', 'L'];
 var NAMES = { F: 'First', O: 'Outer', I: 'Inner', L: 'Last' };
 var S = {};
-var G = { mode: 'foil', foil: { level: 1, clean: 0, rough: 0, max: 3 }, factor: { level: 1, clean: 0, rough: 0, max: 2 } };
+var G = { mode: 'foil', method: 'foil', foil: { level: 1, clean: 0, rough: 0, max: 3 }, factor: { level: 1, clean: 0, rough: 0, max: 2 } };
 
 function rnd() { var n = 1 + Math.floor(Math.random() * 12); return Math.random() < 0.5 ? -n : n; }
 function mag(c, pow) {
@@ -266,10 +279,13 @@ function readErr(e) {
   return "I couldn't read that. Try something like x^2, -3x, or 12.";
 }
 
-function newProblem(user) {
+function newProblem(user, keep) {
+  var ka = S.a, kb = S.b;
   S = { a: rnd(), b: rnd(), steps: {}, active: null, phase: 'foil', picked: [], pairTried: [], finalTried: [], finalMisses: 0, msg: null };
   var kind = Math.random();
   if (kind < 0.25) S.b = S.a; else if (kind < 0.375) S.b = -S.a;
+  if (keep && ka) { S.a = ka; S.b = kb; }
+  S.dz = { stage: 'split', miss: 0, pm: 0, tried: [] };
   S.pred = { L: Math.random() < 0.5 ? 'skip' : null, X: Math.random() < 0.5 ? 'skip' : null, gx: null, gy: null };
   makeOptions();
   S.level = G[G.mode].level; S.fourTried = []; S.fourMisses = 0;
@@ -277,6 +293,7 @@ function newProblem(user) {
   if (G.mode === 'factor') { S.phase = S.level === 1 ? 'pairs' : 'ffinal'; S.pred.L = S.pred.X = 'skip'; }
   else if (S.level === 2) { S.phase = 'four'; S.pred.L = S.pred.X = 'skip'; }
   else if (S.level === 3) { S.phase = 'final'; S.pred.L = S.pred.X = 'skip'; }
+  else if (G.method === 'dist') S.pred.L = 'skip';
   ORDER.forEach(function (k) { S.steps[k] = { done: false, tried: [], misses: 0 }; });
   render(user === true);
 }
@@ -289,7 +306,7 @@ function checkStep(raw) {
   if (!p.other && t.pow === d.pow && t.coef === d.coef) {
     st.done = true;
     var left = ORDER.filter(function (x) { return !S.steps[x].done; });
-    if (left.length) S.msg = { kind: 'good', text: 'Correct. Next, click ' + left[0] + '.' };
+    if (left.length) S.msg = { kind: 'good', text: G.method === 'box' ? 'Correct. Pick another cell.' : 'Correct. Next, click ' + left[0] + '.' };
     else { S.phase = 'pick'; S.active = null; S.msg = null; }
     return;
   }
@@ -358,7 +375,10 @@ function finish() {
 }
 function statusHtml() {
   var g = G[G.mode];
-  return '<p class="level"><span>Level ' + g.level + ' of ' + g.max + '</span>' + (g.level > 1 ? '<button type="button" class="btn quiet small" data-act="steps">Bring back the steps</button>' : '') + '</p>';
+  var pick = G.mode === 'foil' && g.level === 1 ? '<span class="methods" role="group" aria-label="Method">' + [['foil', 'FOIL'], ['box', 'Box'], ['dist', 'Distribute']].map(function (m) {
+    return '<button type="button" class="btn small meth" data-act="method" data-v="' + m[0] + '" aria-pressed="' + (G.method === m[0]) + '">' + m[1] + '</button>';
+  }).join('') + '</span>' : '';
+  return '<p class="level"><span>Level ' + g.level + ' of ' + g.max + '</span>' + pick + (g.level > 1 ? '<button type="button" class="btn quiet small" data-act="steps">Bring back the steps</button>' : '') + '</p>';
 }
 function levelNoteHtml() {
   if (S.levelNote === 'up') return '<p class="note">Three clean problems in a row. The next one has fewer steps.</p>';
@@ -520,7 +540,7 @@ function optBtns(q, list) {
   }).join('') + '</div>';
 }
 function predHtml(q) {
-  if (q === 'L') return '<p class="q"><b>Before you multiply:</b> will the Last term be positive or negative?</p>' + optBtns('L', [{ v: 'pos', label: 'Positive' }, { v: 'neg', label: 'Negative' }]);
+  if (q === 'L') return '<p class="q"><b>Before you multiply:</b> will ' + (G.method === 'foil' ? 'the Last term' : 'this product') + ' be positive or negative?</p>' + optBtns('L', [{ v: 'pos', label: 'Positive' }, { v: 'neg', label: 'Negative' }]);
   if (q === 'X') return '<p class="q"><b>Before you simplify:</b> will the x term be positive, negative, or zero?</p>' + optBtns('X', [{ v: 'pos', label: 'Positive' }, { v: 'neg', label: 'Negative' }, { v: 'zero', label: 'Zero' }]);
   var isX = q === 'gx';
   return msgHtml() + '<p class="q"><b>Before you see the graph:</b> where will the curve cross the ' + (isX ? 'x' : 'y') + '-axis?</p>' + optBtns(q, isX ? S.optsX : S.optsY) +
@@ -572,12 +592,70 @@ function noteHtml() {
   return '';
 }
 function boxHtml(act, d) {
+  var picking = S.phase === 'pick' && S.pred.X;
   function th(id, html) { return '<th scope="' + (id === 'x2' || id === 'b' ? 'col' : 'row') + '"' + (d && d.t.indexOf(id) >= 0 ? ' class="hl"' : '') + '>' + html + '</th>'; }
   function td(k) {
-    var st = S.steps[k], dk = def(k);
-    return '<td data-step="' + k + '" class="' + (act === k ? 'on ' : '') + (st.done ? 'filled' : '') + '"><small>' + k + '</small><span>' + (st.done ? signed(dk.coef, dk.pow).replace(/x/g, '<i>x</i>') : '') + '</span></td>';
+    var st = S.steps[k], dk = def(k), val = st.done ? signed(dk.coef, dk.pow) : '';
+    var like = (S.phase === 'final' || S.phase === 'done') && (k === 'O' || k === 'I'), on = S.picked.indexOf(k) >= 0;
+    var cls = (act === k ? 'on ' : '') + (st.done ? 'filled ' : '') + (like ? 'like ' : '') + (on ? 'picked' : '');
+    var inner = '<span>' + val.replace(/x/g, '<i>x</i>') + '</span>', label = dk.l + ' times ' + dk.r + (val ? ', ' + val : ', empty');
+    var open = '<td data-step="' + k + '" class="' + cls + '">';
+    if (S.phase === 'foil') return open + '<button type="button" class="cell" data-act="step" data-k="' + k + '" aria-pressed="' + (act === k) + '" aria-label="' + label + '">' + inner + '</button></td>';
+    if (picking) return open + '<button type="button" class="cell" data-act="pick" data-k="' + k + '" aria-pressed="' + on + '" aria-label="' + label + '">' + inner + '</button></td>';
+    return open + inner + '</td>';
   }
-  return '<table class="box"><caption class="sr-only">Box model: each cell is one FOIL product</caption><tr><td class="corner" aria-hidden="true">×</td>' + th('x2', '<i>x</i>') + th('b', sgn(S.b)) + '</tr><tr>' + th('x1', '<i>x</i>') + td('F') + td('O') + '</tr><tr>' + th('a', sgn(S.a)) + td('I') + td('L') + '</tr></table>';
+  return '<table class="box"><caption class="sr-only">Box model: each cell is the row label times the column label</caption><tr><td class="corner" aria-hidden="true">×</td>' + th('x2', '<i>x</i>') + th('b', sgn(S.b)) + '</tr><tr>' + th('x1', '<i>x</i>') + td('F') + td('O') + '</tr><tr>' + th('a', sgn(S.a)) + td('I') + td('L') + '</tr></table>';
+}
+function blk() { return '<span class="cA">(<i>x</i> ' + sgn(S.a) + ')</span>'; }
+function distExprHtml() {
+  var on = S.phase === 'foil';
+  return '<div class="expr-wrap" id="wrap"><svg id="arc" aria-hidden="true"><path id="arcp"/></svg><div class="expr">(<span class="t' + (on ? ' cA' : '') + '" data-t="blk"><i>x</i> ' + sgn(S.a) + '</span>)(<span class="t' + (on ? ' cB' : '') + '" data-t="x2"><i>x</i></span><span class="t' + (on ? ' cC' : '') + '" data-t="b">' + sgn(S.b) + '</span>)</div></div>';
+}
+function distWorkHtml() {
+  var a = S.a, b = S.b, z = S.dz, h = '<div class="work steps">';
+  var it = function (t) { return t.replace(/x/g, '<i>x</i>'); };
+  var p1 = '<span class="cB"><i>x</i></span>' + blk(), p2 = '<span class="cC">' + Math.abs(b) + '</span>' + blk(), join = b < 0 ? ' − ' : ' + ';
+  if (z.stage === 'split') {
+    h += '<p class="prompt">Multiply <span class="m">' + blk() + '</span> by each term of the other factor. What goes in the blanks?</p>' +
+      '<form class="ans dline" data-form="split" autocomplete="off"><span class="m">=</span><input id="d1" class="num" type="text" aria-label="First blank" autocapitalize="off" autocorrect="off" spellcheck="false"><span class="m">' + blk() + ' +</span>' +
+      '<input id="d2" class="num" type="text" aria-label="Second blank" autocapitalize="off" autocorrect="off" spellcheck="false"><span class="m">' + blk() + '</span><button type="submit" class="btn primary">Check</button></form>' +
+      '<p class="hint">Use <code>-</code> for negatives.</p>' + msgHtml(z.miss >= 2 ? '<button type="button" class="btn quiet" data-act="showsplit">Show me</button>' : '');
+    return h + '</div>';
+  }
+  var first = z.stage === 'p1';
+  h += '<p class="dlines m">= ' + (first ? '<span class="now">' + p1 + '</span>' : it(poly([0, a, 1]))) + join + (first ? p2 : '<span class="now">' + p2 + '</span>') + '</p>';
+  var who = first ? '<span class="cB m"><i>x</i></span>' : '<span class="cC m">' + fmtn(b) + '</span>';
+  var piece = first ? p1 : (b < 0 ? '−' : '') + p2;
+  h += '<p class="prompt">Now distribute the ' + who + ': <span class="m">' + piece + ' =</span></p>' + inputHtml((first ? 'x' : fmtn(b)) + ' times (x ' + sgn(a) + ')', !first) +
+    msgHtml(z.pm >= 2 ? '<button type="button" class="btn quiet" data-act="showpiece">Show me</button>' : '') + triedHtml(z.tried);
+  return h + '</div>';
+}
+function checkSplit(v1, v2) {
+  var z = S.dz, b = S.b, norm = function (v) { return String(v).toLowerCase().replace(/\s+/g, '').replace(/[−–—]/g, '-'); };
+  var t1 = norm(v1), t2 = norm(v2), isX = function (t) { return t === 'x' || t === '1x' || t === '+x'; };
+  if (!t1 || !t2) { S.msg = { kind: 'bad', text: 'Fill in both blanks.' }; return; }
+  if ((isX(t1) && toInt(t2) === b) || (isX(t2) && toInt(t1) === b)) { z.stage = 'p1'; z.tried = []; S.msg = { kind: 'good', text: 'Yes. Each term of the other factor multiplies (x ' + sgn(S.a) + ').' }; return; }
+  z.miss++; S.missed = true;
+  var n = isX(t1) ? toInt(t2) : isX(t2) ? toInt(t1) : null;
+  S.msg = { kind: 'bad', text: n !== null && n === -b ? 'Close. Keep the sign with the number.' : 'Not quite. The other factor is (x ' + sgn(b) + '). Its two terms go in the blanks.' };
+}
+function finishPiece() {
+  var z = S.dz;
+  if (z.stage === 'p1') { S.steps.F.done = true; S.steps.I.done = true; z.stage = 'p2'; z.pm = 0; z.tried = []; return false; }
+  S.steps.O.done = true; S.steps.L.done = true; S.phase = 'pick'; S.msg = null; return true;
+}
+function checkPiece(raw) {
+  var z = S.dz, a = S.a, b = S.b, first = z.stage === 'p1', p = parse(raw);
+  if (p.err) { S.msg = { kind: 'bad', text: readErr(p.err) }; return; }
+  var want = first ? [0, a, 1] : [a * b, b, 0];
+  if (!p.other && p.c[0] === want[0] && p.c[1] === want[1] && p.c[2] === want[2]) {
+    if (!finishPiece()) S.msg = { kind: 'good', text: 'Yes. Now the other piece.' };
+    return;
+  }
+  if (z.tried.some(function (x) { return x.norm === p.norm; })) { S.msg = { kind: 'bad', text: 'You already tried that one.' }; return; }
+  z.tried.push({ norm: p.norm, show: pretty(raw) }); z.pm++; S.missed = true;
+  var m = first ? 'x' : fmtn(b), sizes = !p.other && Math.abs(p.c[0]) === Math.abs(want[0]) && Math.abs(p.c[1]) === Math.abs(want[1]) && Math.abs(p.c[2]) === Math.abs(want[2]);
+  S.msg = { kind: 'bad', text: sizes ? (first ? 'Right sizes. Check the sign of x · ' + fac(a) + '.' : 'Right sizes. Check the signs: you are multiplying by ' + m + '.') : 'Not quite. Multiply ' + m + ' by each term inside the parentheses: ' + m + ' · x, then ' + m + ' · ' + fac(a) + '.' };
 }
 function announce() {
   var live = document.getElementById('live');
@@ -592,26 +670,29 @@ function announce() {
 function render(user) {
   if (calc) { try { calc.destroy(); } catch (err) {} calc = null; }
   var a = S.a, b = S.b, act = S.active, d = act ? def(act) : null;
+  var M = G.mode === 'foil' && S.level === 1 ? G.method : 'none', ord = M === 'dist' ? ['F', 'I', 'O', 'L'] : ORDER;
   function term(id, html) { return '<span class="t' + (d && d.t.indexOf(id) >= 0 ? ' hl' : '') + '" data-t="' + id + '">' + html + '</span>'; }
   function sn(n) { return (n < 0 ? '− ' : '+ ') + Math.abs(n); }
   var h;
   if (G.mode === 'factor') h = statusHtml() + factorHtml();
   else {
-  h = statusHtml() + '<section class="panel"' + (act ? ' data-step="' + act + '"' : '') + '>';
-  h += '<div class="expr-wrap" id="wrap"><svg id="arc" aria-hidden="true"><path id="arcp"/></svg><div class="expr">(' + term('x1', '<i>x</i>') + term('a', sn(a)) + ')(' + term('x2', '<i>x</i>') + term('b', sn(b)) + ')</div></div>';
-  if (S.level < 3) h += boxHtml(act, d);
-  if (S.level === 1) h += '<div class="letters" role="group" aria-label="FOIL steps">' + ORDER.map(function (k) {
+  h = statusHtml() + '<section class="panel' + (M === 'dist' ? ' dist' : '') + '"' + (act ? ' data-step="' + act + '"' : '') + '>';
+  if (M === 'dist') h += distExprHtml();
+  else h += '<div class="expr-wrap' + (M === 'foil' ? '' : ' flat') + '" id="wrap"><svg id="arc" aria-hidden="true"><path id="arcp"/></svg><div class="expr">(' + term('x1', '<i>x</i>') + term('a', sn(a)) + ')(' + term('x2', '<i>x</i>') + term('b', sn(b)) + ')</div></div>';
+  if (M === 'box') h += boxHtml(act, d);
+  if (M === 'foil') h += '<div class="letters" role="group" aria-label="FOIL steps">' + ORDER.map(function (k) {
     var st = S.steps[k];
     return '<button type="button" class="letter' + (act === k ? ' active' : '') + (st.done ? ' done' : '') + '" data-step="' + k + '" data-act="step" data-k="' + k + '" aria-pressed="' + (act === k) + '" aria-label="' + k + ', ' + NAMES[k] + (st.done ? ', done' : '') + '"' + (S.phase !== 'foil' ? ' disabled' : '') + '><b>' + k + '</b><span>' + NAMES[k] + '</span></button>';
   }).join('') + '</div>';
-  if (S.phase === 'foil') {
+  if (S.phase === 'foil' && M === 'dist') h += distWorkHtml();
+  else if (S.phase === 'foil') {
     h += '<div class="work steps">';
     if (!act) {
       var any = ORDER.some(function (k) { return S.steps[k].done; });
-      h += '<p class="prompt">' + (any ? 'Pick the next letter.' : 'Choose <b>F</b> to multiply the First terms. <span class="kb">On a keyboard, use the arrow keys to move between letters and press Enter.</span>') + '</p>';
+      h += '<p class="prompt">' + (M === 'box' ? (any ? 'Pick another cell.' : 'Tap a cell in the box, then multiply its row label by its column label.') : any ? 'Pick the next letter.' : 'Choose <b>F</b> to multiply the First terms. <span class="kb">On a keyboard, use the arrow keys to move between letters and press Enter.</span>') + '</p>';
     } else {
       var st = S.steps[act];
-      var q = '<strong>' + NAMES[act] + ':</strong> <span class="m">' + (d.l === 'x' ? '<i>x</i>' : d.l) + ' · ' + (d.r === 'x' ? '<i>x</i>' : d.r) + ' =</span>';
+      var q = (M === 'box' ? '' : '<strong>' + NAMES[act] + ':</strong> ') + '<span class="m">' + (d.l === 'x' ? '<i>x</i>' : d.l) + ' · ' + (d.r === 'x' ? '<i>x</i>' : d.r) + ' =</span>';
       if (st.done) h += '<p class="prompt">' + q + ' <span class="m">' + signed(d.coef, d.pow) + '</span></p>' + msgHtml();
       else if (act === 'L' && !S.pred.L) h += '<p class="prompt">' + q.replace(' =</span>', '</span>') + '</p>' + predHtml('L');
       else {
@@ -629,7 +710,7 @@ function render(user) {
   h += '</section>';
 
   if (S.phase !== 'foil' && S.phase !== 'four') {
-  h += '<section class="panel"><h2>' + (S.level === 3 ? 'Your answer' : 'Your four terms') + '</h2><div class="terms"' + (S.level === 3 ? ' hidden' : '') + ' role="group" aria-label="Your four terms">' + ORDER.map(function (k, i) {
+  h += '<section class="panel"><h2>' + (S.level === 3 ? 'Your answer' : M === 'box' ? 'Simplify' : 'Your four terms') + '</h2><div class="terms' + (M === 'dist' ? ' plain' : '') + '"' + (S.level === 3 || M === 'box' ? ' hidden' : '') + ' role="group" aria-label="Your four terms">' + ord.map(function (k, i) {
     var st = S.steps[k], dk = def(k), v = st.done ? (i === 0 ? signed(dk.coef, dk.pow) : joined(dk.coef, dk.pow)) : '';
     var cls = 'slot' + (st.done ? ' filled' : '');
     if (S.phase === 'pick' && S.pred.X) return '<button type="button" class="' + cls + (S.picked.indexOf(k) >= 0 ? ' picked' : '') + '" data-step="' + k + '" data-act="pick" data-k="' + k + '" aria-pressed="' + (S.picked.indexOf(k) >= 0) + '"><small>' + k + '</small><span class="v">' + v + '</span></button>';
@@ -639,7 +720,7 @@ function render(user) {
   if (S.phase === 'pick' && !S.pred.X) {
     h += '<div class="work">' + predHtml('X') + '</div>';
   } else if (S.phase === 'pick') {
-    h += '<div class="work"><p class="prompt"><b>Simplify.</b> Click the two terms that can be combined. <span class="kb">On a keyboard, arrow keys move between terms and Enter selects.</span></p>' + msgHtml() + triedHtml(S.pairTried) + '</div>';
+    h += '<div class="work"><p class="prompt"><b>Simplify.</b> ' + (M === 'box' ? 'Tap the two cells in the box that can be combined.' : 'Click the two terms that can be combined. <span class="kb">On a keyboard, arrow keys move between terms and Enter selects.</span>') + '</p>' + msgHtml() + triedHtml(S.pairTried) + '</div>';
   } else if (S.phase === 'final') {
     h += '<div class="work">' + (S.finalTried.length ? '' : msgHtml()) + '<p class="prompt" style="margin-top:0.75rem">' + (S.level === 3 ? 'Multiply and simplify. Write the final answer.' : 'Now write the whole simplified expression.') + '</p>' + inputHtml('Simplified expression');
     if (S.finalTried.length) h += msgHtml(S.finalMisses >= 2 ? '<button type="button" class="btn quiet" data-act="showfinal">Show me</button>' : '');
@@ -657,11 +738,11 @@ function render(user) {
   Array.prototype.forEach.call(document.querySelectorAll('button:not([disabled])'), function (b) { b.tabIndex = 0; });
   drawArc();
   announce();
-  var inp = document.getElementById('fs') || document.getElementById('ans') || document.getElementById('fm'), tgt = inp;
+  var inp = document.getElementById('fs') || document.getElementById('ans') || document.getElementById('fm') || document.getElementById('d1'), tgt = inp;
   if (!tgt && user) {
     var root = document.getElementById('app'), pq = root.querySelector('.opt:not([disabled])');
     if (pq && (S.phase !== 'done' || S.justPred)) tgt = pq;
-    else if (S.phase === 'foil') { var nx = ORDER.filter(function (k) { return !S.steps[k].done; })[0]; tgt = root.querySelector('.letter[data-k="' + (nx || 'F') + '"]'); }
+    else if (S.phase === 'foil') { var nx = ORDER.filter(function (k) { return !S.steps[k].done; })[0]; tgt = root.querySelector('.letter[data-k="' + (nx || 'F') + '"], .cell[data-k="' + (nx || 'F') + '"]'); }
     else if (S.phase === 'pick') tgt = root.querySelector('[data-act="pick"][data-k="' + (S.lastPick || 'F') + '"]');
     else if (S.phase === 'done') tgt = document.getElementById('result');
   }
@@ -759,7 +840,17 @@ function mountDesmos() {
 function drawArc() {
   var wrap = document.getElementById('wrap'), path = document.getElementById('arcp');
   if (!wrap || !path) return;
-  if (!S.active) { path.setAttribute('d', ''); return; }
+  var meth = S.level === 1 ? G.method : 'none';
+  if (meth === 'dist' && S.phase === 'foil' && S.dz.stage === 'split') {
+    var wr = wrap.getBoundingClientRect(), from = wrap.querySelector('[data-t="blk"]').getBoundingClientRect(), dd = '';
+    ['x2', 'b'].forEach(function (id, i) {
+      var to = wrap.querySelector('[data-t="' + id + '"]').getBoundingClientRect();
+      var ax = from.left + from.width / 2 - wr.left, bx = to.left + to.width / 2 - wr.left, y0 = from.top - 5 - wr.top;
+      dd += 'M' + ax.toFixed(1) + ' ' + y0.toFixed(1) + ' Q' + ((ax + bx) / 2).toFixed(1) + ' ' + (y0 - 30 - 14 * i).toFixed(1) + ' ' + bx.toFixed(1) + ' ' + y0.toFixed(1);
+    });
+    path.setAttribute('d', dd); return;
+  }
+  if (!S.active || meth !== 'foil') { path.setAttribute('d', ''); return; }
   var d = def(S.active), w = wrap.getBoundingClientRect();
   var r1 = wrap.querySelector('[data-t="' + d.t[0] + '"]').getBoundingClientRect();
   var r2 = wrap.querySelector('[data-t="' + d.t[1] + '"]').getBoundingClientRect();
@@ -801,6 +892,9 @@ if (typeof document !== 'undefined') {
       if (calc) { calc.updateSettings({ expressions: big, keypad: big, settingsMenu: big }); if (calc.resize) calc.resize(); }
       return;
     }
+    if (act === 'method') { G.method = el.getAttribute('data-v'); newProblem(true, true); return; }
+    if (act === 'showsplit') { S.missed = true; S.dz.stage = 'p1'; S.dz.tried = []; S.msg = { kind: 'info', text: 'Each term of the other factor multiplies (x ' + sgn(S.a) + ').' }; render(true); return; }
+    if (act === 'showpiece') { S.missed = true; if (!finishPiece()) S.msg = { kind: 'info', text: 'Here it is. Now the other piece.' }; render(true); return; }
     if (act === 'judge') { judge(el.getAttribute('data-v')); S.justPred = true; }
     else if (act === 'pred') { predict(el.getAttribute('data-q'), el.getAttribute('data-v')); S.justPred = true; }
     else if (act === 'step') { S.active = k; S.msg = null; }
@@ -808,7 +902,7 @@ if (typeof document !== 'undefined') {
     else if (act === 'show') {
       S.steps[S.active].done = true; S.missed = true;
       var left = ORDER.filter(function (x) { return !S.steps[x].done; });
-      if (left.length) S.msg = { kind: 'info', text: 'Here it is. Next, click ' + left[0] + '.' };
+      if (left.length) S.msg = { kind: 'info', text: G.method === 'box' ? 'Here it is. Pick another cell.' : 'Here it is. Next, click ' + left[0] + '.' };
       else { S.phase = 'pick'; S.active = null; S.msg = null; }
     }
     else if (act === 'showfinal' || act === 'showfactored') { S.missed = true; S.shownFinal = true; finish(); }
@@ -852,11 +946,13 @@ if (typeof document !== 'undefined') {
   app.addEventListener('submit', function (e) {
     e.preventDefault();
     var form = e.target.getAttribute('data-form'), val = function (id) { var x = document.getElementById(id); return x ? x.value : ''; };
+    if (form === 'split') { checkSplit(val('d1'), val('d2')); render(true); return; }
     if (form === 'pair') { checkPair(val('fm'), val('fn')); render(true); return; }
     if (form === 'expand') { var ev = val('fs'); checkExpand(ev); render(true); var ei = document.getElementById('fs'); if (ei && S.msg && S.msg.kind === 'bad' && parse(ev).err) ei.value = ev; return; }
     var v = val('ans');
     if (form === 'factored') { checkFactored(v); render(true); if (S.msg && /^Write it like/.test(S.msg.text)) { var fi = document.getElementById('ans'); if (fi) fi.value = v; } return; }
-    if (S.phase === 'foil') checkStep(v); else if (S.phase === 'four') checkFour(v); else checkFinal(v);
+    if (S.phase === 'foil' && S.level === 1 && G.method === 'dist') checkPiece(v);
+    else if (S.phase === 'foil') checkStep(v); else if (S.phase === 'four') checkFour(v); else checkFinal(v);
     var keep = S.msg && S.msg.kind === 'bad' && parse(v).err;
     render(true);
     if (keep) { var inp = document.getElementById('ans'); if (inp) inp.value = v; }
