@@ -159,6 +159,7 @@ kbd { display: inline-block; font: 600 0.8125rem/1.5 var(--font-ui); color: var(
 #app { display: flex; flex-direction: column; gap: 1.125rem; }
 form.ans input.inB { border-color: var(--f); color: var(--f); }
 form.ans input.inC { border-color: var(--o); color: var(--o); }
+.skiprow { margin: 0; text-align: right; }
 .methods { display: inline-flex; gap: 0.35rem; flex-wrap: wrap; }
 .meth[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .cA { color: var(--l); } .cB { color: var(--f); } .cC { color: var(--o); }
@@ -214,7 +215,6 @@ form.ans input.num { flex: 0 1 4.5rem; width: 4.5rem; }
 <main>
   <header>
     <h1>Multiply and factor practice</h1>
-    <button class="btn quiet" id="new" type="button">New problem</button>
   </header>
   <div class="modes" role="group" aria-label="Practice mode"><button type="button" class="btn mode" data-mode="foil" aria-pressed="true">Multiply</button><button type="button" class="btn mode" data-mode="factor" aria-pressed="false">Factor</button></div>
   <div id="app"></div>
@@ -795,6 +795,7 @@ function render(user) {
   h += '</section>';
   }
   }
+  if (S.phase !== 'done') h += '<p class="skiprow"><button type="button" class="btn quiet small" data-act="new">Skip to a new problem</button></p>';
   document.getElementById('app').innerHTML = h;
   Array.prototype.forEach.call(document.querySelectorAll('button:not([disabled])'), function (b) { b.tabIndex = 0; });
   drawArc();
@@ -1029,7 +1030,6 @@ if (typeof document !== 'undefined') {
     render(true);
     if (keep) { var inp = document.getElementById('ans'); if (inp) inp.value = v; }
   });
-  document.getElementById('new').addEventListener('click', function () { newProblem(true); });
   Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (btn) {
     btn.addEventListener('click', function () {
       G.mode = btn.getAttribute('data-mode');
