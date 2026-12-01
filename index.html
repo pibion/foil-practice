@@ -143,6 +143,21 @@ kbd { display: inline-block; font: 600 0.8125rem/1.5 var(--font-ui); color: var(
 @media (pointer: coarse) { #dcalc { margin: 0 8vw; } #dcalc.big { margin: 0; } }
 #dcalc { height: clamp(17rem, 60vw, 22rem); border: 1px solid var(--line); border-radius: 0.5rem; overflow: hidden; background: #fff; }
 #copied { color: var(--good); font-weight: 600; }
+.box { margin: 0 auto 1rem; border-collapse: separate; border-spacing: 0.3rem; font-family: var(--font-math); font-size: 1.25rem; }
+.box th, .box td { min-width: 4.75rem; height: 3rem; text-align: center; border-radius: 0.5rem; font-weight: 400; padding: 0 0.4rem; }
+.box th { color: var(--muted); }
+.box th.hl { color: var(--step); background: color-mix(in srgb, var(--step) 16%, transparent); }
+.box td { border: 2px dashed var(--line); position: relative; }
+.box td.corner { border: 0; color: var(--muted); }
+.box td.filled { border-style: solid; }
+.box td.on { border-color: var(--step); background: color-mix(in srgb, var(--step) 10%, var(--surface)); }
+.box td small { position: absolute; top: 0.1rem; left: 0.35rem; font: 700 0.7rem var(--font-ui); color: var(--step); }
+.q { font-size: 1.0625rem; margin: 0 0 0.6rem; }
+.opts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.opt:hover { border-color: var(--accent); }
+.opt:focus { outline: 3px solid var(--f); outline-offset: 2px; }
+.skip { margin: 0.75rem 0 0; }
+.note { margin: 0 0 0.9rem; padding: 0.6rem 0.8rem; border-left: 3px solid var(--good); background: color-mix(in srgb, var(--good) 8%, var(--surface)); border-radius: 0 0.5rem 0.5rem 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .row { display: flex; gap: 0.625rem; flex-wrap: wrap; align-items: center; }
 @media (prefers-reduced-motion: reduce) { .t { transition: none; } }
@@ -239,6 +254,10 @@ function readErr(e) {
 
 function newProblem(user) {
   S = { a: rnd(), b: rnd(), steps: {}, active: null, phase: 'foil', picked: [], pairTried: [], finalTried: [], finalMisses: 0, msg: null };
+  var kind = Math.random();
+  if (kind < 0.25) S.b = S.a; else if (kind < 0.375) S.b = -S.a;
+  S.pred = { L: Math.random() < 0.5 ? 'skip' : null, X: Math.random() < 0.5 ? 'skip' : null, gx: null, gy: null };
+  makeOptions();
   ORDER.forEach(function (k) { S.steps[k] = { done: false, tried: [], misses: 0 }; });
   render(user === true);
 }
@@ -311,10 +330,86 @@ function inputHtml(label) {
     '<button type="submit" class="btn primary">Check</button></form>' +
     '<p class="hint">For x squared, type <code>x^2</code>, <code>xx</code>, or <code>x*x</code> (each turns into x²), or use the x² button. Use <code>-</code> for negatives.</p>';
 }
+function sgn(n) { return (n < 0 ? '− ' : '+ ') + Math.abs(n); }
+function signWord(n) { return n < 0 ? 'negative' : 'positive'; }
+function rootsLabel(arr) {
+  var u = arr.slice().sort(function (x, y) { return x - y; });
+  if (u[0] === u[1]) return 'x = ' + fmtn(u[0]) + ' only';
+  return 'x = ' + fmtn(u[0]) + ' and x = ' + fmtn(u[1]);
+}
+function shuffle(list) {
+  for (var i = list.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = list[i]; list[i] = list[j]; list[j] = t; }
+  return list;
+}
+function makeOptions() {
+  var a = S.a, b = S.b, s = a + b, p = a * b;
+  var right = rootsLabel([-a, -b]), seen = {}, xs = [{ label: right, ok: true }];
+  seen[right] = 1;
+  [[a, b], [p, p], [s, s], [-p, -p], [-s, -s], [p + 1, p + 1]].forEach(function (c) {
+    var k = rootsLabel(c);
+    if (!seen[k] && xs.length < 3) { seen[k] = 1; xs.push({ label: k, ok: false }); }
+  });
+  var ys = [{ label: 'y = ' + fmtn(p), ok: true }], seenY = {};
+  seenY[p] = 1;
+  [s, -p, a, b, -s, p + 1].forEach(function (c) {
+    if (!seenY[c] && ys.length < 3) { seenY[c] = 1; ys.push({ label: 'y = ' + fmtn(c), ok: false }); }
+  });
+  S.optsX = shuffle(xs); S.optsY = shuffle(ys);
+}
+function optBtns(q, list) {
+  return '<div class="opts" role="group" aria-label="Your prediction">' + list.map(function (o, i) {
+    return '<button type="button" class="btn opt" data-act="pred" data-q="' + q + '" data-v="' + (o.v != null ? o.v : i) + '">' + o.label + '</button>';
+  }).join('') + '</div>';
+}
+function predHtml(q) {
+  if (q === 'L') return '<p class="q"><b>Before you multiply:</b> will the Last term be positive or negative?</p>' + optBtns('L', [{ v: 'pos', label: 'Positive' }, { v: 'neg', label: 'Negative' }]);
+  if (q === 'X') return '<p class="q"><b>Before you simplify:</b> will the x term be positive, negative, or zero?</p>' + optBtns('X', [{ v: 'pos', label: 'Positive' }, { v: 'neg', label: 'Negative' }, { v: 'zero', label: 'Zero' }]);
+  var isX = q === 'gx';
+  return msgHtml() + '<p class="q"><b>Before you see the graph:</b> where will the curve cross the ' + (isX ? 'x' : 'y') + '-axis?</p>' + optBtns(q, isX ? S.optsX : S.optsY) +
+    '<p class="skip"><button type="button" class="btn quiet" data-act="pred" data-q="skip">Skip to the graph</button></p>';
+}
+function predict(q, v) {
+  var a = S.a, b = S.b, s = a + b, p = a * b, ok, right;
+  if (q === 'skip') { S.pred.gx = S.pred.gy = 'done'; S.msg = null; return; }
+  if (q === 'L') {
+    right = p > 0 ? 'pos' : 'neg'; ok = v === right; S.pred.L = 'done';
+    S.msg = { kind: ok ? 'good' : 'bad', text: (ok ? 'Yes. ' : 'Not quite. ') + 'A ' + signWord(a) + ' times a ' + signWord(b) + ' is ' + signWord(p) + '. Now multiply.' };
+    return;
+  }
+  if (q === 'X') {
+    right = s > 0 ? 'pos' : s < 0 ? 'neg' : 'zero'; ok = v === right; S.pred.X = 'done';
+    S.msg = { kind: ok ? 'good' : 'bad', text: ok ? 'Good prediction. Now find the two terms that combine.' : 'Not quite: the x term will be ' + (s === 0 ? 'zero' : signWord(s)) + '. Watch for why as you combine.' };
+    return;
+  }
+  var list = q === 'gx' ? S.optsX : S.optsY;
+  ok = !!(list[+v] && list[+v].ok);
+  if (q === 'gx') {
+    S.pred.gx = 'done';
+    S.msg = { kind: ok ? 'good' : 'bad', text: (ok ? 'Yes. ' : 'Not quite. ') + 'The curve crosses the x-axis where y = 0. That happens when ' + (a === b ? 'x ' + sgn(a) + ' = 0' : 'x ' + sgn(a) + ' = 0 or x ' + sgn(b) + ' = 0') + ', so at ' + rootsLabel([-a, -b]) + '.' };
+  } else {
+    S.pred.gy = 'done';
+    S.msg = { kind: ok ? 'good' : 'bad', text: (ok ? 'Yes. ' : 'Not quite. ') + 'The curve crosses the y-axis where x = 0. Putting x = 0 into ' + poly([p, s, 1]) + ' leaves the last term, ' + fmtn(p) + '.' };
+  }
+}
+function noteHtml() {
+  var a = S.a, b = S.b;
+  if (a === b) return '<p class="note"><b>Notice:</b> both factors are the same, so this is <span class="m">(<i>x</i> ' + sgn(a) + ')²</span>. The x term is twice ' + fac(a) + ', and the last term is ' + fac(a) + ' squared. Spotting this pattern is the key to completing the square.</p>';
+  if (a === -b) return '<p class="note"><b>Notice:</b> the Outer and Inner terms cancelled, so there is no x term. This always happens for <span class="m">(<i>x</i> + <i>n</i>)(<i>x</i> − <i>n</i>)</span>.</p>';
+  return '';
+}
+function boxHtml(act, d) {
+  function th(id, html) { return '<th scope="' + (id === 'x2' || id === 'b' ? 'col' : 'row') + '"' + (d && d.t.indexOf(id) >= 0 ? ' class="hl"' : '') + '>' + html + '</th>'; }
+  function td(k) {
+    var st = S.steps[k], dk = def(k);
+    return '<td data-step="' + k + '" class="' + (act === k ? 'on ' : '') + (st.done ? 'filled' : '') + '"><small>' + k + '</small><span>' + (st.done ? signed(dk.coef, dk.pow).replace(/x/g, '<i>x</i>') : '') + '</span></td>';
+  }
+  return '<table class="box"><caption class="sr-only">Box model: each cell is one FOIL product</caption><tr><td class="corner" aria-hidden="true">×</td>' + th('x2', '<i>x</i>') + th('b', sgn(S.b)) + '</tr><tr>' + th('x1', '<i>x</i>') + td('F') + td('O') + '</tr><tr>' + th('a', sgn(S.a)) + td('I') + td('L') + '</tr></table>';
+}
 function announce() {
   var live = document.getElementById('live');
   if (!live) return;
   var t = S.msg ? S.msg.text
+    : S.phase === 'pick' && !S.pred.X ? 'All four terms are filled in. First, a prediction.'
     : S.phase === 'pick' && !S.lastPick ? 'All four terms are filled in. Now simplify: choose the two terms that can be combined.'
     : S.phase === 'done' ? (S.shownFinal ? 'Here is the simplified form.' : 'Correct.') : '';
   live.textContent = '';
@@ -327,6 +422,7 @@ function render(user) {
   function sn(n) { return (n < 0 ? '− ' : '+ ') + Math.abs(n); }
   var h = '<section class="panel"' + (act ? ' data-step="' + act + '"' : '') + '>';
   h += '<div class="expr-wrap" id="wrap"><svg id="arc" aria-hidden="true"><path id="arcp"/></svg><div class="expr">(' + term('x1', '<i>x</i>') + term('a', sn(a)) + ')(' + term('x2', '<i>x</i>') + term('b', sn(b)) + ')</div></div>';
+  h += boxHtml(act, d);
   h += '<div class="letters" role="group" aria-label="FOIL steps">' + ORDER.map(function (k) {
     var st = S.steps[k];
     return '<button type="button" class="letter' + (act === k ? ' active' : '') + (st.done ? ' done' : '') + '" data-step="' + k + '" data-act="step" data-k="' + k + '" aria-pressed="' + (act === k) + '" aria-label="' + k + ', ' + NAMES[k] + (st.done ? ', done' : '') + '"' + (S.phase !== 'foil' ? ' disabled' : '') + '><b>' + k + '</b><span>' + NAMES[k] + '</span></button>';
@@ -340,6 +436,7 @@ function render(user) {
       var st = S.steps[act];
       var q = '<strong>' + NAMES[act] + ':</strong> <span class="m">' + (d.l === 'x' ? '<i>x</i>' : d.l) + ' · ' + (d.r === 'x' ? '<i>x</i>' : d.r) + ' =</span>';
       if (st.done) h += '<p class="prompt">' + q + ' <span class="m">' + signed(d.coef, d.pow) + '</span></p>' + msgHtml();
+      else if (act === 'L' && !S.pred.L) h += '<p class="prompt">' + q.replace(' =</span>', '</span>') + '</p>' + predHtml('L');
       else {
         h += '<p class="prompt">' + q + '</p>' + inputHtml(NAMES[act] + ' terms multiplied');
         h += msgHtml(st.misses >= 2 ? '<button type="button" class="btn quiet" data-act="show">Show me</button>' : '');
@@ -353,11 +450,13 @@ function render(user) {
   h += '<section class="panel"><h2>Your four terms</h2><div class="terms" role="group" aria-label="Your four terms">' + ORDER.map(function (k, i) {
     var st = S.steps[k], dk = def(k), v = st.done ? (i === 0 ? signed(dk.coef, dk.pow) : joined(dk.coef, dk.pow)) : '';
     var cls = 'slot' + (st.done ? ' filled' : '');
-    if (S.phase === 'pick') return '<button type="button" class="' + cls + (S.picked.indexOf(k) >= 0 ? ' picked' : '') + '" data-step="' + k + '" data-act="pick" data-k="' + k + '" aria-pressed="' + (S.picked.indexOf(k) >= 0) + '"><small>' + k + '</small><span class="v">' + v + '</span></button>';
+    if (S.phase === 'pick' && S.pred.X) return '<button type="button" class="' + cls + (S.picked.indexOf(k) >= 0 ? ' picked' : '') + '" data-step="' + k + '" data-act="pick" data-k="' + k + '" aria-pressed="' + (S.picked.indexOf(k) >= 0) + '"><small>' + k + '</small><span class="v">' + v + '</span></button>';
     var like = (S.phase === 'final' || S.phase === 'done') && (k === 'O' || k === 'I');
     return '<div class="' + cls + (like ? ' like' : '') + '" data-step="' + k + '"><small>' + k + '</small><span class="v">' + v + '</span></div>';
   }).join('') + '</div>';
-  if (S.phase === 'pick') {
+  if (S.phase === 'pick' && !S.pred.X) {
+    h += '<div class="work">' + predHtml('X') + '</div>';
+  } else if (S.phase === 'pick') {
     h += '<div class="work"><p class="prompt"><b>Simplify.</b> Click the two terms that can be combined. On a keyboard, arrow keys move between terms and Enter selects.</p>' + msgHtml() + triedHtml(S.pairTried) + '</div>';
   } else if (S.phase === 'final') {
     h += '<div class="work">' + (S.finalTried.length ? '' : msgHtml()) + '<p class="prompt" style="margin-top:0.75rem">Now write the whole simplified expression.</p>' + inputHtml('Simplified expression');
@@ -366,7 +465,8 @@ function render(user) {
   } else if (S.phase === 'done') {
     h += '<div class="work"><p class="msg good">' + (S.shownFinal ? 'Here is the simplified form.' : 'Correct.') + '</p>' +
       '<p class="result" id="result" tabindex="-1">(<i>x</i> ' + sn(a) + ')(<i>x</i> ' + sn(b) + ') = ' + poly([a * b, a + b, 1]).replace(/x/g, '<i>x</i>') + '</p>' +
-      graphView(null) + '<div class="row"><button type="button" class="btn primary" data-act="new">New problem</button></div></div>';
+      noteHtml() + (S.pred.gx && S.pred.gy ? msgHtml() + graphView(null) : predHtml(S.pred.gx ? 'gy' : 'gx')) +
+      '<div class="row"><button type="button" class="btn primary" data-act="new">New problem</button></div></div>';
   }
   h += '</section>';
   document.getElementById('app').innerHTML = h;
@@ -375,13 +475,15 @@ function render(user) {
   announce();
   var inp = document.getElementById('ans'), tgt = inp;
   if (!tgt && user) {
-    var root = document.getElementById('app');
-    if (S.phase === 'foil') { var nx = ORDER.filter(function (k) { return !S.steps[k].done; })[0]; tgt = root.querySelector('.letter[data-k="' + (nx || 'F') + '"]'); }
+    var root = document.getElementById('app'), pq = root.querySelector('.opt');
+    if (pq && (S.phase !== 'done' || S.justPred)) tgt = pq;
+    else if (S.phase === 'foil') { var nx = ORDER.filter(function (k) { return !S.steps[k].done; })[0]; tgt = root.querySelector('.letter[data-k="' + (nx || 'F') + '"]'); }
     else if (S.phase === 'pick') tgt = root.querySelector('[data-act="pick"][data-k="' + (S.lastPick || 'F') + '"]');
     else if (S.phase === 'done') tgt = document.getElementById('result');
   }
   if (tgt && tgt === inp) { try { tgt.focus({ preventScroll: true }); } catch (err) { tgt.focus(); } }
   else if (tgt) tgt.focus();
+  S.justPred = false;
   if (S.phase === 'done') mountDesmos();
 }
 function fmtn(n) { return (n < 0 ? '−' : '') + Math.abs(n); }
@@ -420,7 +522,7 @@ function graphView(w) {
   function sn(n) { return (n < 0 ? '− ' : '+ ') + Math.abs(n); }
   var it = function (t) { return t.replace(/x/g, '<i>x</i>'); };
   return '<div class="graph"' + (w ? ' style="margin-top:1rem"' : '') + '><h3>' + (w ? 'Your answer next to the original' : 'Two ways to write it, one curve') + '</h3><div class="legend"><span><i class="sw-band"></i><span class="m">y = ' + it('(x ' + sn(a) + ')(x ' + sn(b) + ')') + '</span></span><span><i class="sw-thin' + (w ? ' wrong' : '') + '"></i><span class="m">' + (w ? 'your answer: ' : '') + 'y = ' + it(poly(w || [p, s, 1])) + '</span></span></div>' +
-    (w ? '' : '<p class="pre">The thin line sits exactly on top of the thick band, so both forms give the same y for every x. Where does the curve cross the y-axis? Where does the curve cross the x-axis? Understanding this is helpful for plotting the curve yourself.</p>') +
+    (w ? '' : '<p class="pre">The thin line sits exactly on top of the thick band, so both forms give the same y for every x. The marked points are where the curve crosses the x-axis and the y-axis. Knowing these is helpful for plotting the curve yourself.</p>') +
     (w ? '' : '<div id="dwrap" hidden><div id="dcalc"></div><p class="cap">This is a live Desmos graph. Drag to move it, and pinch or scroll to zoom. Open the full calculator to edit the equations or hear the graph.</p><p class="row"><button type="button" class="btn quiet" data-act="expand" aria-expanded="false">Open the full calculator</button></p></div><div id="dfallback">') +
     (w ? '' : '<a class="glink" href="https://www.desmos.com/calculator" target="_blank" rel="noopener" data-act="desmos" title="Click to copy the equations and open Desmos" aria-label="Graph of the factored form and the simplified form. The two curves overlap exactly. Activate to copy both equations and open Desmos in a new tab.">') +
     '<svg viewBox="0 0 ' + W + ' ' + H + '"' + (w ? ' role="img" aria-label="Graph of the original product and your answer. The two curves do not match."' : ' aria-hidden="true"') + '>' + o + '</svg>' + (w ? '' : '</a>') +
@@ -464,6 +566,8 @@ function mountDesmos() {
     var lx = desmosLatex();
     calc.setExpression({ id: 'factored', latex: lx[0], color: '#2d70b3', lineWidth: 9, lineOpacity: 0.35 });
     calc.setExpression({ id: 'expanded', latex: lx[1], color: '#000000', lineWidth: 2, lineOpacity: 1 });
+    var pts = (S.a === S.b ? [[-S.a, 0]] : [[-S.a, 0], [-S.b, 0]]).concat([[0, S.a * S.b]]);
+    pts.forEach(function (pt, i) { calc.setExpression({ id: 'pt' + i, latex: '\\left(' + pt[0] + ',' + pt[1] + '\\right)', color: '#000000', showLabel: true }); });
     calc.setMathBounds(graphBounds());
     if (fb) fb.hidden = true;
   } catch (err) { wrap.hidden = true; if (fb) fb.hidden = false; calc = null; }
@@ -513,7 +617,8 @@ if (typeof document !== 'undefined') {
       if (calc) { calc.updateSettings({ expressions: big, keypad: big, settingsMenu: big }); if (calc.resize) calc.resize(); }
       return;
     }
-    if (act === 'step') { S.active = k; S.msg = null; }
+    if (act === 'pred') { predict(el.getAttribute('data-q'), el.getAttribute('data-v')); S.justPred = true; }
+    else if (act === 'step') { S.active = k; S.msg = null; }
     else if (act === 'pick') pick(k);
     else if (act === 'show') {
       S.steps[S.active].done = true;
@@ -527,7 +632,7 @@ if (typeof document !== 'undefined') {
   });
   app.addEventListener('keydown', function (e) {
     var d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-    var el = e.target.closest ? e.target.closest('.letter, button.slot') : null;
+    var el = e.target.closest ? e.target.closest('.letter, button.slot, .opt') : null;
     if (!d || !el) return;
     var items = Array.prototype.slice.call(el.parentNode.querySelectorAll('button:not([disabled])'));
     var n = items[(items.indexOf(el) + d + items.length) % items.length];
