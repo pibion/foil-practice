@@ -98,10 +98,10 @@ form.ans input { font-family: var(--font-math); font-size: 22px; padding: 6px 10
 .tried { margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
 .chip { font-family: var(--font-math); font-size: 16px; color: var(--muted); border: 1px dashed var(--line); border-radius: 999px; padding: 0 10px; text-decoration: line-through; text-decoration-color: var(--bad); }
 
-.terms { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
-.slot { flex: 1 1 110px; min-width: 0; border: 2px dashed var(--line); border-radius: 10px; padding: 6px 8px 8px; text-align: center; background: transparent; display: flex; flex-direction: column; gap: 2px; }
+.terms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.slot { min-width: 0; border: 2px dashed var(--line); border-radius: 10px; padding: 6px 2px 8px; text-align: center; background: transparent; display: flex; flex-direction: column; gap: 2px; }
 .slot small { font-size: 12px; font-weight: 700; color: var(--step); }
-.slot .v { font-family: var(--font-math); font-size: 24px; min-height: 1.5em; color: var(--ink); white-space: nowrap; }
+.slot .v { font-family: var(--font-math); font-size: clamp(15px, 4.6vw, 24px); min-height: 1.5em; color: var(--ink); white-space: nowrap; }
 .slot.filled { border-style: solid; }
 button.slot:hover { border-color: var(--muted); }
 button.slot.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
@@ -139,6 +139,7 @@ footer a { color: var(--f); }
 kbd { display: inline-block; font: 600 13px/1.5 var(--font-ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 5px; padding: 0 7px; margin: 0 1px; }
 .eq { white-space: nowrap; }
 [hidden] { display: none !important; }
+@media (pointer: coarse) { #dcalc { margin: 0 30px; } #dcalc.big { margin: 0; } }
 #dcalc { height: 340px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
 #copied { color: var(--good); font-weight: 600; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -494,7 +495,7 @@ if (typeof document !== 'undefined') {
       var big = el.getAttribute('aria-expanded') !== 'true', box = document.getElementById('dcalc');
       el.setAttribute('aria-expanded', big ? 'true' : 'false');
       el.textContent = big ? 'Back to the small graph' : 'Open the full calculator';
-      if (box) box.style.height = big ? 'min(78vh, 620px)' : '340px';
+      if (box) { box.style.height = big ? 'min(78vh, 620px)' : '340px'; box.classList.toggle('big', big); }
       if (calc) { calc.updateSettings({ expressions: big, keypad: big, settingsMenu: big }); if (calc.resize) calc.resize(); }
       return;
     }
