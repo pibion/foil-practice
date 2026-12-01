@@ -14,6 +14,14 @@ Some problems are perfect squares or differences of squares, with a note pointin
 
 Wrong answers get a short nudge and are kept in an "already tried" list. A "Show me" button appears after two misses.
 
+## Factor mode
+
+Switch to **Factor** to go the other way. Given something like x² + 4x − 21, list pairs of numbers that multiply to the constant term, test what each pair adds to, and write the factored form once a pair matches the x term.
+
+## Levels
+
+The steps fade as you improve. Three clean problems in a row move you up a level: from guided steps, to writing all four products at once, to writing the simplified answer directly. Two problems in a row with misses bring back more steps, and a "Bring back the steps" button returns to guided mode at any time. Levels reset when the page is closed.
+
 ## Typing answers
 
 - For x squared, type `x^2`, `xx`, or `x*x` (each turns into x² as you type), or use the x² button.

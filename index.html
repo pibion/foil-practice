@@ -158,6 +158,16 @@ kbd { display: inline-block; font: 600 0.8125rem/1.5 var(--font-ui); color: var(
 .opt:focus { outline: 3px solid var(--f); outline-offset: 2px; }
 .skip { margin: 0.75rem 0 0; }
 .note { margin: 0 0 0.9rem; padding: 0.6rem 0.8rem; border-left: 3px solid var(--good); background: color-mix(in srgb, var(--good) 8%, var(--surface)); border-radius: 0 0.5rem 0.5rem 0; }
+.modes { display: flex; gap: 0.5rem; }
+.mode[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.level { display: flex; align-items: center; gap: 0.75rem; margin: 0; color: var(--muted); font-size: 0.875rem; }
+.btn.small { padding: 0.2rem 0.6rem; font-size: 0.8125rem; }
+.expr-wrap.flat { padding: 1.5rem 0 1rem; }
+.pairs { border-collapse: collapse; margin: 0 0 0.9rem; font-family: var(--font-math); font-size: 1.15rem; width: 100%; }
+.pairs th { font: 600 0.8125rem var(--font-ui); color: var(--muted); text-align: left; padding: 0.2rem 0.6rem; }
+.pairs td { padding: 0.35rem 0.6rem; border-top: 1px solid var(--line); }
+.pairs tr.win td { background: color-mix(in srgb, var(--good) 12%, var(--surface)); }
+form.ans input.num { flex: 0 1 4.5rem; width: 4.5rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .row { display: flex; gap: 0.625rem; flex-wrap: wrap; align-items: center; }
 @media (prefers-reduced-motion: reduce) { .t { transition: none; } }
@@ -169,7 +179,8 @@ kbd { display: inline-block; font: 600 0.8125rem/1.5 var(--font-ui); color: var(
     <h1>FOIL practice</h1>
     <button class="btn quiet" id="new" type="button">New problem</button>
   </header>
-  <p class="lede">Practice multiplying binomials like <span class="m">(<i>x</i> − 3)(<i>x</i> + 7)</span> with the FOIL method, one step at a time.</p>
+  <div class="modes" role="group" aria-label="Practice mode"><button type="button" class="btn mode" data-mode="foil" aria-pressed="true">Multiply</button><button type="button" class="btn mode" data-mode="factor" aria-pressed="false">Factor</button></div>
+  <p class="lede">Practice multiplying binomials like <span class="m">(<i>x</i> − 3)(<i>x</i> + 7)</span> with the FOIL method, one step at a time. Switch to Factor to go the other way.</p>
   <div id="app"></div>
   <div id="live" class="sr-only" aria-live="polite"></div>
   <footer>
@@ -182,6 +193,7 @@ kbd { display: inline-block; font: 600 0.8125rem/1.5 var(--font-ui); color: var(
 var ORDER = ['F', 'O', 'I', 'L'];
 var NAMES = { F: 'First', O: 'Outer', I: 'Inner', L: 'Last' };
 var S = {};
+var G = { mode: 'foil', foil: { level: 1, clean: 0, rough: 0, max: 3 }, factor: { level: 1, clean: 0, rough: 0, max: 2 } };
 
 function rnd() { var n = 1 + Math.floor(Math.random() * 12); return Math.random() < 0.5 ? -n : n; }
 function mag(c, pow) {
@@ -258,6 +270,11 @@ function newProblem(user) {
   if (kind < 0.25) S.b = S.a; else if (kind < 0.375) S.b = -S.a;
   S.pred = { L: Math.random() < 0.5 ? 'skip' : null, X: Math.random() < 0.5 ? 'skip' : null, gx: null, gy: null };
   makeOptions();
+  S.level = G[G.mode].level; S.fourTried = []; S.fourMisses = 0;
+  S.f = { pairs: [], found: false, miss: 0, tried: [], finalMiss: 0 };
+  if (G.mode === 'factor') { S.phase = S.level === 1 ? 'pairs' : 'ffinal'; S.pred.L = S.pred.X = 'skip'; }
+  else if (S.level === 2) { S.phase = 'four'; S.pred.L = S.pred.X = 'skip'; }
+  else if (S.level === 3) { S.phase = 'final'; S.pred.L = S.pred.X = 'skip'; }
   ORDER.forEach(function (k) { S.steps[k] = { done: false, tried: [], misses: 0 }; });
   render(user === true);
 }
@@ -275,7 +292,7 @@ function checkStep(raw) {
     return;
   }
   if (st.tried.some(function (x) { return x.norm === p.norm; })) { S.msg = { kind: 'bad', text: 'You already tried that one.' }; return; }
-  st.tried.push({ norm: p.norm, show: pretty(raw) }); st.misses++;
+  st.tried.push({ norm: p.norm, show: pretty(raw) }); st.misses++; S.missed = true;
   var text;
   if (t.pow === d.pow && t.coef === -d.coef) text = 'Right size, wrong sign. Look at the signs of the two pieces you are multiplying.';
   else if (t.coef === d.coef && t.pow !== d.pow) text = "The number is right. Check how many x's you are multiplying.";
@@ -299,6 +316,7 @@ function pick(k) {
   var A = def(p[0]), B = def(p[1]);
   var label = signed(A.coef, A.pow) + ' and ' + signed(B.coef, B.pow);
   if (S.pairTried.indexOf(label) < 0) S.pairTried.push(label);
+  S.missed = true;
   S.msg = { kind: 'bad', text: label + " can't be combined: one is " + kind(p[0]) + ', the other is ' + kind(p[1]) + '.' };
 }
 function checkFinal(raw) {
@@ -306,9 +324,9 @@ function checkFinal(raw) {
   if (p.err) { S.msg = { kind: 'bad', text: readErr(p.err) }; return; }
   var eq = !p.other && p.c[0] === want[0] && p.c[1] === want[1] && p.c[2] === want[2];
   if (eq && p.n1 > 1) { S.msg = { kind: 'bad', text: "That's equal, but the x terms aren't combined yet. Add them into one term." }; return; }
-  if (eq) { S.phase = 'done'; S.msg = null; return; }
+  if (eq) { finish(); return; }
   if (S.finalTried.some(function (x) { return x.norm === p.norm; })) { S.msg = { kind: 'bad', text: 'You already tried that one.' }; return; }
-  S.finalTried.push({ norm: p.norm, show: pretty(raw) }); S.finalMisses++;
+  S.finalTried.push({ norm: p.norm, show: pretty(raw) }); S.finalMisses++; S.missed = true;
   S.lastWrong = p.other ? null : p.c;
   var text = 'Not quite.';
   if (!p.other && p.c[2] === 1 && p.c[0] === want[0]) text = 'The x² and the number are right. Add the two x terms again: ' + signed(S.b, 1) + ' ' + joined(S.a, 1) + '.';
@@ -329,6 +347,116 @@ function inputHtml(label) {
     '<button type="button" class="btn sq" tabindex="0" data-act="sq" aria-label="Insert squared">x²</button>' +
     '<button type="submit" class="btn primary">Check</button></form>' +
     '<p class="hint">For x squared, type <code>x^2</code>, <code>xx</code>, or <code>x*x</code> (each turns into x²), or use the x² button. Use <code>-</code> for negatives.</p>';
+}
+function finish() {
+  S.phase = 'done'; S.msg = null; S.levelNote = '';
+  var g = G[G.mode];
+  if (S.missed) { g.clean = 0; g.rough++; if (g.rough >= 2 && g.level > 1) { g.level--; g.rough = 0; S.levelNote = 'down'; } }
+  else { g.rough = 0; g.clean++; if (g.clean >= 3 && g.level < g.max) { g.level++; g.clean = 0; S.levelNote = 'up'; } }
+}
+function statusHtml() {
+  var g = G[G.mode];
+  return '<p class="level"><span>Level ' + g.level + ' of ' + g.max + '</span>' + (g.level > 1 ? '<button type="button" class="btn quiet small" data-act="steps">Bring back the steps</button>' : '') + '</p>';
+}
+function levelNoteHtml() {
+  if (S.levelNote === 'up') return '<p class="note">Three clean problems in a row. The next one has fewer steps.</p>';
+  if (S.levelNote === 'down') return '<p class="note">The next problem brings back more steps.</p>';
+  return '';
+}
+function doneHtml(resultHtml) {
+  return '<div class="work"><p class="msg good">' + (S.shownFinal ? 'Here is the answer.' : 'Correct.') + '</p>' +
+    '<p class="result" id="result" tabindex="-1">' + resultHtml + '</p>' + noteHtml() + levelNoteHtml() +
+    (S.pred.gx && S.pred.gy ? msgHtml() + graphView(null) : predHtml(S.pred.gx ? 'gy' : 'gx')) +
+    '<div class="row"><button type="button" class="btn primary" data-act="new">New problem</button></div></div>';
+}
+function checkFour(raw) {
+  var p = parse(raw), want = [S.a * S.b, S.a + S.b, 1];
+  if (p.err) { S.msg = { kind: 'bad', text: readErr(p.err) }; return; }
+  var eq = !p.other && p.c[0] === want[0] && p.c[1] === want[1] && p.c[2] === want[2];
+  if (eq) {
+    ORDER.forEach(function (k) { S.steps[k].done = true; });
+    if (p.n1 <= 1 && p.n <= 3) { finish(); return; }
+    S.phase = 'final'; S.msg = { kind: 'good', text: 'All four products are right. Now combine the like terms.' };
+    return;
+  }
+  if (S.fourTried.some(function (x) { return x.norm === p.norm; })) { S.msg = { kind: 'bad', text: 'You already tried that one.' }; return; }
+  S.fourTried.push({ norm: p.norm, show: pretty(raw) }); S.fourMisses++; S.missed = true;
+  var text = p.other || p.c[2] !== 1 ? 'Check the First product.' : p.c[0] !== want[0] ? 'Check the Last product, especially its sign.' : 'Check the Outer and Inner products.';
+  S.msg = { kind: 'bad', text: 'Not quite. ' + text };
+}
+function toInt(raw) {
+  var t = String(raw).replace(/\s+/g, '').replace(/[−–—]/g, '-');
+  return /^[+-]?\d+$/.test(t) ? parseInt(t, 10) : null;
+}
+function checkPair(mRaw, nRaw) {
+  var m = toInt(mRaw), n = toInt(nRaw), p = S.a * S.b, f = S.f;
+  if (m === null || n === null) { S.msg = { kind: 'bad', text: 'Enter two whole numbers, like 3 and -7.' }; return; }
+  if (m * n !== p) { f.miss++; S.missed = true; S.msg = { kind: 'bad', text: fmtn(m) + ' × ' + fmtn(n) + ' = ' + fmtn(m * n) + ', not ' + fmtn(p) + '.' }; return; }
+  if (f.pairs.some(function (r) { return (r.m === m && r.n === n) || (r.m === n && r.n === m); })) { S.msg = { kind: 'bad', text: 'You already listed that pair.' }; return; }
+  f.pairs.push({ m: m, n: n, sum: null });
+  S.msg = { kind: 'good', text: 'Yes, ' + fmtn(m) + ' × ' + fmtn(n) + ' = ' + fmtn(p) + '. Now add them.' };
+}
+function checkSum(raw) {
+  var v = toInt(raw), f = S.f, s = S.a + S.b, row = f.pairs.filter(function (r) { return r.sum == null; })[0];
+  if (!row) return;
+  if (v === null) { S.msg = { kind: 'bad', text: 'Enter a whole number.' }; return; }
+  if (v !== row.m + row.n) { f.miss++; S.missed = true; S.msg = { kind: 'bad', text: 'Not quite. Add ' + fmtn(row.m) + ' and ' + fmtn(row.n) + ' again.' }; return; }
+  row.sum = v;
+  if (v === s) { f.found = true; S.msg = { kind: 'good', text: 'That is the pair: it multiplies to ' + fmtn(S.a * S.b) + ' and adds to ' + fmtn(s) + '.' }; }
+  else S.msg = { kind: 'info', text: 'That pair adds to ' + fmtn(v) + ', but you need ' + fmtn(s) + '. Try another pair.' };
+}
+function checkFactored(raw) {
+  var t = String(raw).toLowerCase().replace(/\s+/g, '').replace(/[−–—]/g, '-').replace(/²/g, '^2').replace(/[·×*]/g, '');
+  var a = S.a, b = S.b, s = a + b, p = a * b, f = S.f, m, n;
+  var two = /^\(x([+-]\d+)\)\(x([+-]\d+)\)$/.exec(t), sq = /^\(x([+-]\d+)\)\^2$/.exec(t);
+  if (two) { m = +two[1]; n = +two[2]; } else if (sq) { m = n = +sq[1]; }
+  else { S.msg = { kind: 'bad', text: 'Write it like (x + 2)(x - 5).' }; return; }
+  if ((m === a && n === b) || (m === b && n === a)) { finish(); return; }
+  if (f.tried.some(function (x) { return x.norm === t; })) { S.msg = { kind: 'bad', text: 'You already tried that one.' }; return; }
+  f.tried.push({ norm: t, show: pretty(raw) }); f.finalMiss++; S.missed = true;
+  S.lastWrong = [m * n, m + n, 1];
+  var text;
+  if (m === -a && n === -b || m === -b && n === -a) text = 'Close: check the signs. Multiply your answer back out to test it.';
+  else if (m * n === p) text = 'Those multiply to ' + fmtn(p) + ', but they add to ' + fmtn(m + n) + ', not ' + fmtn(s) + '.';
+  else if (m + n === s) text = 'Those add to ' + fmtn(s) + ', but they multiply to ' + fmtn(m * n) + ', not ' + fmtn(p) + '.';
+  else text = 'Not quite. Multiply your answer back out to check it.';
+  S.msg = { kind: 'bad', text: text };
+}
+function factoredHtml() {
+  if (S.a === S.b) return '(<i>x</i> ' + sgn(S.a) + ')²';
+  return '(<i>x</i> ' + sgn(S.a) + ')(<i>x</i> ' + sgn(S.b) + ')';
+}
+function factorHtml() {
+  var a = S.a, b = S.b, s = a + b, p = a * b, f = S.f;
+  var expr = poly([p, s, 1]).replace(/x/g, '<i>x</i>');
+  var h = '<section class="panel"><div class="expr-wrap flat"><div class="expr">' + expr + '</div></div>';
+  if (S.phase === 'done') return h + doneHtml(expr + ' = ' + factoredHtml()) + '</section>';
+  h += '<div class="work">';
+  if (S.level === 1) {
+    h += '<p class="prompt">Find two numbers that multiply to <b>' + fmtn(p) + '</b> and add to <b>' + fmtn(s) + '</b>. List pairs that multiply to ' + fmtn(p) + ', then test what each pair adds to.</p>';
+    if (f.pairs.length) {
+      h += '<table class="pairs"><thead><tr><th scope="col">Pair</th><th scope="col">Multiply to</th><th scope="col">Add to</th></tr></thead><tbody>' + f.pairs.map(function (r) {
+        var win = r.sum === s;
+        return '<tr' + (win ? ' class="win"' : '') + '><td>' + fmtn(r.m) + ' and ' + fmtn(r.n) + '</td><td>' + fmtn(p) + '</td><td>' +
+          (r.sum == null ? '<form class="ans" data-form="sum" autocomplete="off"><input id="fs" class="num" type="text" aria-label="' + fmtn(r.m) + ' plus ' + fmtn(r.n) + '"><button type="submit" class="btn primary">Check</button></form>' : fmtn(r.sum) + (win ? ' ✓' : '')) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    }
+    var pending = f.pairs.some(function (r) { return r.sum == null; });
+    if (!f.found && !pending) {
+      h += '<form class="ans" data-form="pair" autocomplete="off"><input id="fm" class="num" type="text" aria-label="First number"><span class="m" aria-hidden="true">×</span><input id="fn" class="num" type="text" aria-label="Second number"><button type="submit" class="btn primary">Add pair</button></form>' +
+        '<p class="hint">Use <code>-</code> for negatives, and remember to try both signs.</p>';
+    }
+  }
+  if (S.level === 2 || f.found) {
+    h += '<p class="prompt"' + (f.found ? ' style="margin-top:0.75rem"' : '') + '>' + (f.found ? 'Now write the factored form.' : 'Factor this expression.') + '</p>' +
+      '<form class="ans" data-form="factored" autocomplete="off"><input id="ans" type="text" aria-label="Factored form" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="submit" class="btn primary">Check</button></form>' +
+      '<p class="hint">Write it like <code>(x + 2)(x - 5)</code>.</p>';
+  }
+  var more = '';
+  if (S.level === 1 && !f.found && f.miss >= 3) more = '<button type="button" class="btn quiet" data-act="showpair">Show me the pair</button>';
+  if ((S.level === 2 || f.found) && f.finalMiss >= 2) more = '<button type="button" class="btn quiet" data-act="showfactored">Show me</button>';
+  h += msgHtml(more) + triedHtml(f.tried) + (S.lastWrong ? graphView(S.lastWrong) : '');
+  return h + '</div></section>';
 }
 function sgn(n) { return (n < 0 ? '− ' : '+ ') + Math.abs(n); }
 function signWord(n) { return n < 0 ? 'negative' : 'positive'; }
@@ -394,6 +522,7 @@ function predict(q, v) {
 function noteHtml() {
   var a = S.a, b = S.b;
   if (a === b) return '<p class="note"><b>Notice:</b> both factors are the same, so this is <span class="m">(<i>x</i> ' + sgn(a) + ')²</span>. The x term is twice ' + fac(a) + ', and the last term is ' + fac(a) + ' squared. Spotting this pattern is the key to completing the square.</p>';
+  if (a === -b && G.mode === 'factor') return '<p class="note"><b>Notice:</b> there is no x term, so the two numbers have to cancel when added. An expression like <span class="m"><i>x</i>² − <i>n</i>²</span> always factors as <span class="m">(<i>x</i> + <i>n</i>)(<i>x</i> − <i>n</i>)</span>.</p>';
   if (a === -b) return '<p class="note"><b>Notice:</b> the Outer and Inner terms cancelled, so there is no x term. This always happens for <span class="m">(<i>x</i> + <i>n</i>)(<i>x</i> − <i>n</i>)</span>.</p>';
   return '';
 }
@@ -420,10 +549,13 @@ function render(user) {
   var a = S.a, b = S.b, act = S.active, d = act ? def(act) : null;
   function term(id, html) { return '<span class="t' + (d && d.t.indexOf(id) >= 0 ? ' hl' : '') + '" data-t="' + id + '">' + html + '</span>'; }
   function sn(n) { return (n < 0 ? '− ' : '+ ') + Math.abs(n); }
-  var h = '<section class="panel"' + (act ? ' data-step="' + act + '"' : '') + '>';
+  var h;
+  if (G.mode === 'factor') h = statusHtml() + factorHtml();
+  else {
+  h = statusHtml() + '<section class="panel"' + (act ? ' data-step="' + act + '"' : '') + '>';
   h += '<div class="expr-wrap" id="wrap"><svg id="arc" aria-hidden="true"><path id="arcp"/></svg><div class="expr">(' + term('x1', '<i>x</i>') + term('a', sn(a)) + ')(' + term('x2', '<i>x</i>') + term('b', sn(b)) + ')</div></div>';
-  h += boxHtml(act, d);
-  h += '<div class="letters" role="group" aria-label="FOIL steps">' + ORDER.map(function (k) {
+  if (S.level < 3) h += boxHtml(act, d);
+  if (S.level === 1) h += '<div class="letters" role="group" aria-label="FOIL steps">' + ORDER.map(function (k) {
     var st = S.steps[k];
     return '<button type="button" class="letter' + (act === k ? ' active' : '') + (st.done ? ' done' : '') + '" data-step="' + k + '" data-act="step" data-k="' + k + '" aria-pressed="' + (act === k) + '" aria-label="' + k + ', ' + NAMES[k] + (st.done ? ', done' : '') + '"' + (S.phase !== 'foil' ? ' disabled' : '') + '><b>' + k + '</b><span>' + NAMES[k] + '</span></button>';
   }).join('') + '</div>';
@@ -445,9 +577,13 @@ function render(user) {
     }
     h += '</div>';
   }
+  if (S.phase === 'four') {
+    h += '<div class="work"><p class="prompt">Write all four products, added together.</p>' + inputHtml('All four products') +
+      msgHtml(S.fourMisses >= 2 ? '<button type="button" class="btn quiet" data-act="showfour">Show me</button>' : '') + triedHtml(S.fourTried) + '</div>';
+  }
   h += '</section>';
 
-  h += '<section class="panel"><h2>Your four terms</h2><div class="terms" role="group" aria-label="Your four terms">' + ORDER.map(function (k, i) {
+  h += '<section class="panel"><h2>' + (S.level === 3 ? 'Your answer' : 'Your four terms') + '</h2><div class="terms"' + (S.level === 3 ? ' hidden' : '') + ' role="group" aria-label="Your four terms">' + ORDER.map(function (k, i) {
     var st = S.steps[k], dk = def(k), v = st.done ? (i === 0 ? signed(dk.coef, dk.pow) : joined(dk.coef, dk.pow)) : '';
     var cls = 'slot' + (st.done ? ' filled' : '');
     if (S.phase === 'pick' && S.pred.X) return '<button type="button" class="' + cls + (S.picked.indexOf(k) >= 0 ? ' picked' : '') + '" data-step="' + k + '" data-act="pick" data-k="' + k + '" aria-pressed="' + (S.picked.indexOf(k) >= 0) + '"><small>' + k + '</small><span class="v">' + v + '</span></button>';
@@ -459,21 +595,22 @@ function render(user) {
   } else if (S.phase === 'pick') {
     h += '<div class="work"><p class="prompt"><b>Simplify.</b> Click the two terms that can be combined. On a keyboard, arrow keys move between terms and Enter selects.</p>' + msgHtml() + triedHtml(S.pairTried) + '</div>';
   } else if (S.phase === 'final') {
-    h += '<div class="work">' + (S.finalTried.length ? '' : msgHtml()) + '<p class="prompt" style="margin-top:0.75rem">Now write the whole simplified expression.</p>' + inputHtml('Simplified expression');
+    h += '<div class="work">' + (S.finalTried.length ? '' : msgHtml()) + '<p class="prompt" style="margin-top:0.75rem">' + (S.level === 3 ? 'Multiply and simplify. Write the final answer.' : 'Now write the whole simplified expression.') + '</p>' + inputHtml('Simplified expression');
     if (S.finalTried.length) h += msgHtml(S.finalMisses >= 2 ? '<button type="button" class="btn quiet" data-act="showfinal">Show me</button>' : '');
     h += triedHtml(S.finalTried) + (S.lastWrong ? graphView(S.lastWrong) : '') + '</div>';
   } else if (S.phase === 'done') {
     h += '<div class="work"><p class="msg good">' + (S.shownFinal ? 'Here is the simplified form.' : 'Correct.') + '</p>' +
       '<p class="result" id="result" tabindex="-1">(<i>x</i> ' + sn(a) + ')(<i>x</i> ' + sn(b) + ') = ' + poly([a * b, a + b, 1]).replace(/x/g, '<i>x</i>') + '</p>' +
-      noteHtml() + (S.pred.gx && S.pred.gy ? msgHtml() + graphView(null) : predHtml(S.pred.gx ? 'gy' : 'gx')) +
+      noteHtml() + levelNoteHtml() + (S.pred.gx && S.pred.gy ? msgHtml() + graphView(null) : predHtml(S.pred.gx ? 'gy' : 'gx')) +
       '<div class="row"><button type="button" class="btn primary" data-act="new">New problem</button></div></div>';
   }
   h += '</section>';
+  }
   document.getElementById('app').innerHTML = h;
   Array.prototype.forEach.call(document.querySelectorAll('button:not([disabled])'), function (b) { b.tabIndex = 0; });
   drawArc();
   announce();
-  var inp = document.getElementById('ans'), tgt = inp;
+  var inp = document.getElementById('fs') || document.getElementById('ans') || document.getElementById('fm'), tgt = inp;
   if (!tgt && user) {
     var root = document.getElementById('app'), pq = root.querySelector('.opt');
     if (pq && (S.phase !== 'done' || S.justPred)) tgt = pq;
@@ -562,7 +699,7 @@ function mountDesmos() {
   if (!window.Desmos || !window.Desmos.GraphingCalculator) { loadDesmos(mountDesmos); return; }
   try {
     wrap.hidden = false;
-    calc = window.Desmos.GraphingCalculator(box, { expressions: false, keypad: false, settingsMenu: false, zoomButtons: true, border: false });
+    calc = window.Desmos.GraphingCalculator(box, { expressions: false, keypad: false, settingsMenu: false, zoomButtons: true, border: false, xAxisLabel: 'x', yAxisLabel: 'y' });
     var lx = desmosLatex();
     calc.setExpression({ id: 'factored', latex: lx[0], color: '#2d70b3', lineWidth: 9, lineOpacity: 0.35 });
     calc.setExpression({ id: 'expanded', latex: lx[1], color: '#000000', lineWidth: 2, lineOpacity: 1 });
@@ -621,12 +758,24 @@ if (typeof document !== 'undefined') {
     else if (act === 'step') { S.active = k; S.msg = null; }
     else if (act === 'pick') pick(k);
     else if (act === 'show') {
-      S.steps[S.active].done = true;
+      S.steps[S.active].done = true; S.missed = true;
       var left = ORDER.filter(function (x) { return !S.steps[x].done; });
       if (left.length) S.msg = { kind: 'info', text: 'Here it is. Next, click ' + left[0] + '.' };
       else { S.phase = 'pick'; S.active = null; S.msg = null; }
     }
-    else if (act === 'showfinal') { S.phase = 'done'; S.shownFinal = true; S.msg = null; }
+    else if (act === 'showfinal' || act === 'showfactored') { S.missed = true; S.shownFinal = true; finish(); }
+    else if (act === 'showfour') {
+      S.missed = true; ORDER.forEach(function (x) { S.steps[x].done = true; });
+      S.phase = 'final'; S.msg = { kind: 'info', text: 'Here are the four products. Now combine the like terms.' };
+    }
+    else if (act === 'showpair') {
+      S.missed = true;
+      var hit = S.f.pairs.filter(function (r) { return (r.m === S.a && r.n === S.b) || (r.m === S.b && r.n === S.a); })[0];
+      if (hit) hit.sum = S.a + S.b; else S.f.pairs.push({ m: S.a, n: S.b, sum: S.a + S.b });
+      S.f.pairs = S.f.pairs.filter(function (r) { return r.sum != null; });
+      S.f.found = true; S.msg = { kind: 'info', text: 'Here is the pair that works.' };
+    }
+    else if (act === 'steps') { var gs = G[G.mode]; gs.level = 1; gs.clean = 0; gs.rough = 0; newProblem(true); return; }
     else if (act === 'new') { newProblem(true); return; }
     render(true);
   });
@@ -653,13 +802,24 @@ if (typeof document !== 'undefined') {
   app.addEventListener('compositionend', tidyInput);
   app.addEventListener('submit', function (e) {
     e.preventDefault();
-    var v = document.getElementById('ans').value;
-    if (S.phase === 'foil') checkStep(v); else checkFinal(v);
+    var form = e.target.getAttribute('data-form'), val = function (id) { var x = document.getElementById(id); return x ? x.value : ''; };
+    if (form === 'pair') { checkPair(val('fm'), val('fn')); render(true); return; }
+    if (form === 'sum') { checkSum(val('fs')); render(true); return; }
+    var v = val('ans');
+    if (form === 'factored') { checkFactored(v); render(true); if (S.msg && /^Write it like/.test(S.msg.text)) { var fi = document.getElementById('ans'); if (fi) fi.value = v; } return; }
+    if (S.phase === 'foil') checkStep(v); else if (S.phase === 'four') checkFour(v); else checkFinal(v);
     var keep = S.msg && S.msg.kind === 'bad' && parse(v).err;
     render(true);
     if (keep) { var inp = document.getElementById('ans'); if (inp) inp.value = v; }
   });
   document.getElementById('new').addEventListener('click', function () { newProblem(true); });
+  Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (btn) {
+    btn.addEventListener('click', function () {
+      G.mode = btn.getAttribute('data-mode');
+      Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (o) { o.setAttribute('aria-pressed', o === btn ? 'true' : 'false'); });
+      newProblem(true);
+    });
+  });
   window.addEventListener('resize', drawArc);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawArc);
   loadDesmos();
