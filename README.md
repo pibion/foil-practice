@@ -1,8 +1,8 @@
-# FOIL Practice
+# Multiply and Factor Practice
 
 **Try it: https://pibion.github.io/foil-practice/**
 
-A one-page practice tool for multiplying binomials of the form (x + a)(x + b), where a and b are random integers from ±1 to ±12.
+A one-page practice tool for multiplying binomials of the form (x + a)(x + b) and factoring them back, where a and b are random integers from ±1 to ±12.
 
 ## How it works
 
