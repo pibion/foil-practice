@@ -630,11 +630,11 @@ kbd {
   flex-direction: column;
   gap: 1.125rem;
 }
-form.ans input.inB {
+form.ans input.first-blank {
   border-color: var(--f);
   color: var(--f);
 }
-form.ans input.inC {
+form.ans input.second-blank {
   border-color: var(--o);
   color: var(--o);
 }
@@ -652,22 +652,22 @@ form.ans input.inC {
   color: var(--on-accent);
   border-color: var(--accent);
 }
-.cA {
+.shared-factor {
   color: var(--l);
 }
-.cB {
+.first-multiplier {
   color: var(--f);
 }
-.cC {
+.second-multiplier {
   color: var(--o);
 }
-.t.cA {
+.t.shared-factor {
   background: color-mix(in srgb, var(--l) 14%, transparent);
 }
-.t.cB {
+.t.first-multiplier {
   background: color-mix(in srgb, var(--f) 14%, transparent);
 }
-.t.cC {
+.t.second-multiplier {
   background: color-mix(in srgb, var(--o) 14%, transparent);
 }
 .dist #arc path {
@@ -747,11 +747,11 @@ form.ans.pform input {
   padding: 0.15rem 0.4em;
   white-space: nowrap;
 }
-.pans.inB {
+.pans.first-blank {
   border-color: var(--f);
   color: var(--f);
 }
-.pans.inC {
+.pans.second-blank {
   border-color: var(--o);
   color: var(--o);
 }
@@ -768,10 +768,10 @@ form.ans.pform input {
   stroke-width: 2;
   stroke-linecap: round;
 }
-.sB {
+.first-arc {
   stroke: var(--f);
 }
-.sC {
+.second-arc {
   stroke: var(--o);
 }
 .hint .sq {

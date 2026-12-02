@@ -1302,7 +1302,7 @@ function areaModelHtml(activeLetter, step) {
 // Stage 'split' fills the two blanks; stage 'pieces' distributes each piece.
 // ======================================================================
 function distributedFactorHtml() {
-  return `<span class="cA">(<i>x</i> ${signedNumber(problem.a)})</span>`;
+  return `<span class="shared-factor">(<i>x</i> ${signedNumber(problem.a)})</span>`;
 }
 
 function distributeExpressionHtml() {
@@ -1311,9 +1311,9 @@ function distributeExpressionHtml() {
     `<div class="expr-wrap" id="wrap"><svg id="arc" aria-hidden="true">`,
     `<path id="arcp"/><path id="arcd" class="dots"/></svg>`,
     `<div class="expr" role="img" aria-label="${spokenFactors()}">(`,
-    `<span class="t${highlight ? ' cA' : ''}" data-t="blk">`,
-    `<i>x</i> ${signedNumber(problem.a)}</span>)(<span class="t${highlight ? ' cB' : ''}" data-t="x2">`,
-    `<i>x</i></span><span class="t${highlight ? ' cC' : ''}" data-t="b">${signedNumber(problem.b)}`,
+    `<span class="t${highlight ? ' shared-factor' : ''}" data-t="blk">`,
+    `<i>x</i> ${signedNumber(problem.a)}</span>)(<span class="t${highlight ? ' first-multiplier' : ''}" data-t="x2">`,
+    `<i>x</i></span><span class="t${highlight ? ' second-multiplier' : ''}" data-t="b">${signedNumber(problem.b)}`,
     `</span>)</div></div>`,
   ].join('');
 }
@@ -1331,9 +1331,9 @@ function splitStepHtml() {
     `<p class="prompt">Multiply <span class="m">${distributedFactorHtml()}</span> by each term of the other`,
     ` factor. What goes in the blanks?</p><form class="ans pieces split"`,
     ` data-form="split" autocomplete="off"><span class="m pjoin">=</span>`,
-    `<div class="ptop m">${blank('d1', 'inB', 'First')}${distributedFactorHtml()}</div>`,
+    `<div class="ptop m">${blank('d1', 'first-blank', 'First')}${distributedFactorHtml()}</div>`,
     `<span class="m pjoin">+</span>`,
-    `<div class="ptop m">${blank('d2', 'inC', 'Second')}${distributedFactorHtml()}</div>`,
+    `<div class="ptop m">${blank('d2', 'second-blank', 'Second')}${distributedFactorHtml()}</div>`,
     `<div class="pchk wide"><button type="submit" class="btn primary">Check</button></div>`,
     `</form><p class="hint">Use <code>-</code> for negatives.</p>`,
     messageHtml(distribute.miss >= 2 ? showMeButton('showsplit') : ''),
@@ -1352,20 +1352,20 @@ function pieceHtml(piece) {
   const { a, b } = problem;
   const multiplier =
     piece === 'p1'
-      ? '<span class="t cB" data-pt="p1m"><i>x</i></span>'
-      : `<span class="t cC" data-pt="p2m">${b < 0 ? '− ' : ''}${formatMagnitude(b)}</span>`;
+      ? '<span class="t first-multiplier" data-pt="p1m"><i>x</i></span>'
+      : `<span class="t second-multiplier" data-pt="p2m">${b < 0 ? '− ' : ''}${formatMagnitude(b)}</span>`;
   return [
-    `<div class="ptop m">${multiplier}<span class="cA">(</span>`,
-    `<span class="t cA" data-pt="${piece}i1"><i>x</i></span>`,
-    `<span class="t cA" data-pt="${piece}i2">${signedNumber(a)}</span>`,
-    `<span class="cA">)</span></div>`,
+    `<div class="ptop m">${multiplier}<span class="shared-factor">(</span>`,
+    `<span class="t shared-factor" data-pt="${piece}i1"><i>x</i></span>`,
+    `<span class="t shared-factor" data-pt="${piece}i2">${signedNumber(a)}</span>`,
+    `<span class="shared-factor">)</span></div>`,
   ].join('');
 }
 
 function pieceAnswerHtml(piece) {
   const { a, b, distribute } = problem;
   const first = piece === 'p1';
-  const colour = first ? 'inB' : 'inC';
+  const colour = first ? 'first-blank' : 'second-blank';
   if (distribute.done[piece]) {
     const answer = first ? polynomialText([0, a, 1]) : polynomialText([exact(a * b), b, 0]);
     return `<div class="pbot"><span class="pans m ${colour}">${italicX(answer)}</span></div>`;
@@ -1575,7 +1575,7 @@ function drawPieceArcs() {
     ].join('');
     dotPoints.push([toX, topY]);
   });
-  const colourClass = which === 'p1' ? 'sB' : 'sC';
+  const colourClass = which === 'p1' ? 'first-arc' : 'second-arc';
   path.setAttribute('d', arcs);
   path.setAttribute('class', colourClass);
   if (dots) {

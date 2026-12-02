@@ -84,6 +84,28 @@ Both test behaviour, not appearance, so layout changes still need a look in a br
 npx prettier --write app.js style.css tests
 ```
 
+### Naming conventions
+
+The code follows the usual web conventions. There is no single official guide for HTML, CSS, and JavaScript the way PEP 8 is for Python, so these are written down here.
+
+| Where | Convention | Example |
+| --- | --- | --- |
+| JavaScript variables, functions, object fields | `camelCase` | `parseExpression`, `problem.lastWrong` |
+| JavaScript constants that never change | `UPPER_SNAKE_CASE` | `FOIL_ORDER`, `GRAPH_WIDTH` |
+| CSS classes, HTML ids, `data-` attributes | lowercase, words joined with hyphens | `first-blank`, `expr-wrap`, `data-mode` |
+| CSS custom properties | `--lowercase-with-hyphens` | `--font-math`, `--on-accent` |
+| File names | lowercase | `app.js`, `style.css` |
+
+A few patterns within those:
+
+- Functions that build a piece of the page end in `Html` (`areaModelHtml`), functions that judge an answer start with `check` (`checkFinal`), and functions that respond to browser events start with `handle` (`handleClick`).
+- Names are spelled out. The exceptions are the ones that match the mathematics: `a` and `b` are the two numbers in (x + a)(x + b), `x` and `y` are graph coordinates, and `F`, `O`, `I`, `L` are the FOIL letters (also the colours `--f`, `--o`, `--i`, `--l`).
+- Many CSS class and id names are short abbreviations (`pchk`, `ptop`, `dwrap`). They fit the convention but are not self-explanatory; the labelled sections in `style.css` say what each group is for.
+
+## Feedback
+
+Comments, questions, and requests are welcome as [GitHub issues](https://github.com/pibion/foil-practice/issues/new). The same link is at the bottom of the page.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
