@@ -51,6 +51,8 @@
   --accent: #c7d4ff; --on-accent: #141a2c; --good: #6ddbac; --bad: #ff9c91;
   --f: #84b3ff; --o: #ffa96b; --i: #62d8b3; --l: #d7a0f2;
 }
+
+/* ---- Page layout and shared controls ---- */
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 100%; line-height: 1.5; }
@@ -66,6 +68,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--f); outline
 .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .btn.quiet { font-weight: 500; color: var(--muted); }
 
+
+/* ---- The big expression and its highlighted terms ---- */
 .expr-wrap { position: relative; padding: 3.125rem 0; text-align: center; }
 .expr { font-family: var(--font-math); font-size: clamp(1.7rem, 8vw, 3.25rem); line-height: 1.1; white-space: nowrap; }
 .expr i { font-style: italic; }
@@ -78,6 +82,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--f); outline
 [data-step="F"] { --step: var(--f); } [data-step="O"] { --step: var(--o); }
 [data-step="I"] { --step: var(--i); } [data-step="L"] { --step: var(--l); }
 
+
+/* ---- FOIL letter buttons ---- */
 .letters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.625rem; }
 .letter { background: var(--surface); border: 2px solid var(--edge); border-radius: 0.625rem; padding: 0.5rem 0.25rem 0.375rem; display: flex; flex-direction: column; align-items: center; gap: 0; position: relative; }
 .letter b { font-size: 1.625rem; font-weight: 700; line-height: 1.1; color: var(--step); }
@@ -87,6 +93,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--f); outline
 .letter.done::after { content: "\2713"; position: absolute; top: 0.25rem; right: 0.5rem; font-size: 0.875rem; font-weight: 700; color: var(--good); }
 .letter:disabled { cursor: default; opacity: .75; }
 
+
+/* ---- Work area: prompts, answer boxes, hints, feedback ---- */
 .work { margin-top: 1rem; min-height: 6rem; }
 .work.steps { min-height: 12.5rem; }
 .prompt { font-size: 1.0625rem; margin: 0 0 0.625rem; }
@@ -102,6 +110,8 @@ form.ans input { font-family: var(--font-math); font-size: 1.375rem; padding: 0.
 .tried { margin: 0.75rem 0 0; display: flex; flex-wrap: wrap; gap: 0.375rem; align-items: center; font-size: 0.8125rem; color: var(--muted); }
 .chip { font-family: var(--font-math); font-size: 1rem; color: var(--muted); border: 1px dashed var(--line); border-radius: 62.4375rem; padding: 0 0.625rem; text-decoration: line-through; text-decoration-color: var(--bad); }
 
+
+/* ---- The four terms and the result line ---- */
 .terms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.625rem; }
 .slot { min-width: 0; border: 2px dashed var(--edge); border-radius: 0.625rem; padding: 0.375rem 0.125rem 0.5rem; text-align: center; background: transparent; display: flex; flex-direction: column; gap: 0.125rem; }
 .slot small { font-size: 0.75rem; font-weight: 700; color: var(--step); }
@@ -114,6 +124,8 @@ button.slot.picked { border-color: var(--accent); background: color-mix(in srgb,
 .result { font-family: var(--font-math); font-size: clamp(1.375rem, 6vw, 1.875rem); margin: 0.25rem 0 0.75rem; padding-left: 1.6em; text-indent: -1.6em; }
 .result .rp { display: inline-block; white-space: nowrap; text-indent: 0; }
 .result:focus-visible { outline: 3px solid var(--f); outline-offset: 4px; border-radius: 0.25rem; }
+
+/* ---- Graphs ---- */
 .graph { margin: 0.25rem 0 0.875rem; }
 .graph h3 { font-size: 0.9375rem; font-weight: 600; margin: 0 0 0.375rem; }
 .graph svg { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--bg); }
@@ -136,7 +148,6 @@ button.slot.picked { border-color: var(--accent); background: color-mix(in srgb,
 .glink { display: block; border-radius: 0.5rem; cursor: pointer; }
 .glink:hover svg { border-color: var(--f); }
 .glink:focus-visible { outline: 3px solid var(--f); outline-offset: 2px; }
-.lede { margin: -0.5rem 0 0; color: var(--muted); }
 footer { color: var(--muted); font-size: 0.875rem; padding: 0 0.125rem; }
 footer p { margin: 0 0 0.5rem; max-width: 65ch; }
 footer a { color: var(--f); }
@@ -169,7 +180,6 @@ form.ans input.inC { border-color: var(--o); color: var(--o); }
 .cA { color: var(--l); } .cB { color: var(--f); } .cC { color: var(--o); }
 .t.cA { background: color-mix(in srgb, var(--l) 14%, transparent); } .t.cB { background: color-mix(in srgb, var(--f) 14%, transparent); } .t.cC { background: color-mix(in srgb, var(--o) 14%, transparent); }
 .dist #arc path { stroke: var(--l); }
-.dline { font-size: 1.25rem; }
 .pieces { position: relative; display: grid; grid-template-columns: auto auto auto auto; justify-content: center; align-items: center; gap: 0.3rem clamp(0.25rem, 1.5vw, 0.6rem); padding-top: 2.4rem; font-size: clamp(0.9rem, 4.3vw, 1.3rem); }
 .pieces .ptop { white-space: nowrap; }
 form.ans.pieces { display: grid; padding-top: 0.2rem; }
@@ -189,8 +199,6 @@ form.ans.pform input { flex: 0 0 auto; width: clamp(4.6rem, 27vw, 6.5rem); font-
 #parc path { fill: none; stroke-width: 2; stroke-linecap: round; }
 .sB { stroke: var(--f); } .sC { stroke: var(--o); }
 .hint .sq { margin-right: 0.4rem; }
-.dlines { font-size: 1.35rem; margin: 0 0 0.75rem; }
-.now { border-bottom: 2px solid currentColor; padding-bottom: 0.1rem; }
 .terms.plain .slot small { display: none; }
 .q { font-size: 1.0625rem; margin: 0 0 0.6rem; }
 .opts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -249,11 +257,34 @@ button.slot.picked, .box td.picked { box-shadow: inset 0 0 0 2px var(--accent); 
   </footer>
 </main>
 <script>
+
+// ======================================================================
+// OVERVIEW
+// One self-contained page. All state lives in three objects:
+//   G    what the student has chosen: mode ('foil' = Multiply, 'factor'),
+//        method ('foil', 'box' = Area, 'dist' = Distribute), and a level per mode.
+//   OPT  the Options panel: squares only, include fractions.
+//   S    the current problem: the two numbers a and b in (x + a)(x + b), the
+//        phase, and everything typed so far. newProblem() rebuilds it.
+// Phases, in order. Multiply: 'foil' (find the four products; all three
+// methods use this phase) or 'four' (level 2, all four at once), then 'pick'
+// (choose the like terms), 'final' (type the simplified answer), 'done'.
+// Factor: 'pairs' (test factor pairs) or 'ffinal' (level 2), then 'done'.
+// render() redraws the whole work area from G, OPT and S after every action.
+// Event handlers at the bottom call a check...() function, then render().
+// Numbers are plain JS numbers. Fractions are kept exact by rounding every
+// result through nz(); fmtAbs() turns a number back into text like "3/2".
+// tests/simulate.js drives hundreds of random problems through this code.
+// ======================================================================
 var ORDER = ['F', 'O', 'I', 'L'];
 var NAMES = { F: 'First', O: 'Outer', I: 'Inner', L: 'Last' };
 var S = {}, focusPiece = null, focusBlank = 'd1';
 var G = { mode: 'foil', method: 'foil', foil: { level: 1, clean: 0, rough: 0, max: 3 }, factor: { level: 1, clean: 0, rough: 0, max: 2 } };
 
+
+// ======================================================================
+// NUMBERS AND FORMATTING
+// ======================================================================
 var OPT = { squares: false, fractions: false };
 function nz(x) { return Math.round(x * 3600) / 3600; }
 function frac(x) {
@@ -312,6 +343,11 @@ function tidy(v) {
 }
 function pretty(raw) { return tidy(raw.trim()).replace(/-/g, '−'); }
 
+
+// ======================================================================
+// READING WHAT THE STUDENT TYPED
+// parse() turns text such as "x^2 - 3/2x + 4" into coefficients [c0, c1, c2].
+// ======================================================================
 function parse(raw) {
   var s = tidy(raw.toLowerCase().replace(/\s+/g, '').replace(/[−–—]/g, '-').replace(/[()]/g, '').replace(/[·×]/g, '*'));
   s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, function (m) { return '^' + fromSup(m); });
@@ -347,6 +383,10 @@ function readErr(e) {
   return "I couldn't read that. Try something like x^2, -3x, or 12.";
 }
 
+
+// ======================================================================
+// MULTIPLY MODE: NEW PROBLEMS AND ANSWER CHECKS
+// ======================================================================
 function newProblem(user, keep) {
   var ka = S.a, kb = S.b;
   S = { a: rnd(), b: rnd(), steps: {}, active: null, phase: 'foil', picked: [], pairTried: [], finalTried: [], finalMisses: 0, msg: null };
@@ -429,6 +469,10 @@ function checkFinal(raw) {
   S.msg = { kind: 'bad', text: text };
 }
 
+
+// ======================================================================
+// SMALL HTML BUILDERS SHARED BY EVERY MODE
+// ======================================================================
 function triedHtml(list) {
   if (!list.length) return '';
   return '<div class="tried"><span>Already tried:</span>' + list.map(function (x) { return '<span class="chip">' + esc(x.show || x) + '</span>'; }).join('') + '</div>';
@@ -443,6 +487,11 @@ function inputHtml(label, brief) {
     '<button type="submit" class="btn primary">Check</button></form>' +
     '<p class="hint">' + (brief ? '' : 'For x squared, type <code>x^2</code>, <code>xx</code>, or <code>x*x</code> (each turns into x²), or use the x² button. ') + 'Use <code>-</code> for negatives.' + (OPT.fractions && G.mode === 'foil' ? ' Type fractions like <code>3/4</code>, and <code>3/4x</code> for three-quarters of x.' : '') + '</p>';
 }
+
+// ======================================================================
+// LEVELS AND FINISHING A PROBLEM
+// finish() marks the problem done and moves the level up or down.
+// ======================================================================
 function finish() {
   S.phase = 'done'; S.msg = null; S.levelNote = '';
   var g = G[G.mode];
@@ -483,6 +532,10 @@ function checkFour(raw) {
   var text = p.other || p.c[2] !== 1 ? 'Check the First product.' : p.c[0] !== want[0] ? 'Check the Last product, especially its sign.' : 'Check the Outer and Inner products.';
   S.msg = { kind: 'bad', text: 'Not quite. ' + text };
 }
+
+// ======================================================================
+// FACTOR MODE
+// ======================================================================
 function toInt(raw) {
   var t = String(raw).replace(/\s+/g, '').replace(/[−–—]/g, '-');
   return /^[+-]?\d+$/.test(t) ? parseInt(t, 10) : null;
@@ -583,6 +636,10 @@ function factorHtml() {
   h += msgHtml(more) + triedHtml(f.tried) + (S.lastWrong ? graphView(S.lastWrong) : '');
   return h + '</div></section>';
 }
+
+// ======================================================================
+// SPOKEN LABELS, PREDICTION QUESTIONS, AND SPECIAL-CASE NOTES
+// ======================================================================
 function sayNum(n) { return (n < 0 ? 'minus ' : 'plus ') + sayAbs(n); }
 function sayFactors() { return 'the quantity x ' + sayNum(S.a) + ', times the quantity x ' + sayNum(S.b); }
 function sayPoly(c) {
@@ -677,6 +734,10 @@ function noteHtml() {
   if (a === -b) return '<p class="note"><b>Notice:</b> the Outer and Inner terms cancelled, so there is no x term. This always happens for <span class="m">(<i>x</i> + <i>n</i>)(<i>x</i> − <i>n</i>)</span>.</p>';
   return '';
 }
+
+// ======================================================================
+// AREA METHOD
+// ======================================================================
 function boxHtml(act, d) {
   var picking = S.phase === 'pick' && S.pred.X;
   function th(id, html) { return '<th scope="' + (id === 'x2' || id === 'b' ? 'col' : 'row') + '"' + (d && d.t.indexOf(id) >= 0 ? ' class="hl"' : '') + '>' + html + '</th>'; }
@@ -692,6 +753,11 @@ function boxHtml(act, d) {
   }
   return '<table class="box"><caption class="sr-only">Box model: each cell is the row label times the column label</caption><tr><td class="corner" aria-hidden="true">×</td>' + th('x2', '<i>x</i>') + th('b', sgn(S.b)) + '</tr><tr>' + th('x1', '<i>x</i>') + td('F') + td('O') + '</tr><tr>' + th('a', sgn(S.a)) + td('I') + td('L') + '</tr></table>';
 }
+
+// ======================================================================
+// DISTRIBUTE METHOD
+// Stage 'split' fills the two blanks; stage 'pieces' distributes each piece.
+// ======================================================================
 function blk() { return '<span class="cA">(<i>x</i> ' + sgn(S.a) + ')</span>'; }
 function distExprHtml() {
   var on = S.phase === 'foil';
@@ -700,7 +766,6 @@ function distExprHtml() {
 function distWorkHtml() {
   var a = S.a, b = S.b, z = S.dz, h = '<div class="work steps">';
   var it = function (t) { return t.replace(/x/g, '<i>x</i>'); };
-  var p1 = '<span class="cB"><i>x</i></span>' + blk(), p2 = '<span class="cC">' + fmtAbs(b) + '</span>' + blk(), join = b < 0 ? ' − ' : ' + ';
   if (z.stage === 'split') {
     h += '<p class="prompt">Multiply <span class="m">' + blk() + '</span> by each term of the other factor. What goes in the blanks?</p>' +
       '<form class="ans pieces split" data-form="split" autocomplete="off"><span class="m pjoin">=</span>' +
@@ -789,6 +854,11 @@ function drawPieceArcs() {
   path.setAttribute('d', dd); path.setAttribute('class', cls);
   if (dots) { dots.setAttribute('d', dotPath(pts)); dots.setAttribute('class', 'dots ' + cls); }
 }
+
+// ======================================================================
+// RENDERING
+// render() builds the whole work area as one HTML string, then sets focus.
+// ======================================================================
 function announce() {
   var live = document.getElementById('live');
   if (!live) return;
@@ -888,6 +958,11 @@ function render(user) {
   S.justPred = false;
   if (S.phase === 'done') mountDesmos();
 }
+
+// ======================================================================
+// GRAPHS
+// graphView() draws the built-in SVG graph; the Desmos embed replaces it when Desmos loads.
+// ======================================================================
 function fmtn(n) { return (n < 0 ? '−' : '') + fmtAbs(n); }
 function niceStep(r) { var raw = r / 6, p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), m = raw / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
 function asciiEqs() {
@@ -975,6 +1050,11 @@ function mountDesmos() {
     if (fb) fb.hidden = true;
   } catch (err) { wrap.hidden = true; if (fb) fb.hidden = false; calc = null; }
 }
+
+// ======================================================================
+// ARCS BETWEEN THE TERMS BEING MULTIPLIED
+// Positions are measured from the live page, so these redraw on resize.
+// ======================================================================
 function dotPath(pts) { return pts.map(function (q) { return 'M' + q[0].toFixed(1) + ' ' + q[1].toFixed(1) + ' l0.01 0'; }).join(' '); }
 function drawArc() {
   drawPieceArcs();
@@ -1005,6 +1085,10 @@ function drawArc() {
   setDots(dotPath([[x1, y], [x2, y]]));
 }
 
+
+// ======================================================================
+// EVENT HANDLERS AND STARTUP
+// ======================================================================
 if (typeof document !== 'undefined') {
   var app = document.getElementById('app');
   app.addEventListener('click', function (e) {
@@ -1021,7 +1105,7 @@ if (typeof document !== 'undefined') {
       inp.focus(); inp.setSelectionRange(Math.min(head.length, inp.value.length), Math.min(head.length, inp.value.length));
       return;
     }
-    if (act === 'copy' || act === 'desmos') {
+    if (act === 'desmos') {
       var done = function (ok) {
         var text = ok ? 'Copied.' : 'Could not copy. Type these into Desmos: ' + asciiEqs().replace('\n', '  and  ');
         var note = document.getElementById('copied'), live = document.getElementById('live');

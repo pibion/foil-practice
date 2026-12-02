@@ -55,6 +55,18 @@ Everything is in `index.html`. There is no build step and no server: open the fi
 
 The final graph uses the Desmos API. If you host your own copy, request your own API key from Desmos and replace the one in `index.html`. Without Desmos, the page falls back to a built-in static graph.
 
+## Development
+
+The page's markup, styles, and script are all in `index.html`. The script starts with an overview comment describing the state objects and the phases a problem moves through, and is divided into labelled sections.
+
+To check a change, run the simulation tests (Node.js, no dependencies):
+
+```
+node tests/simulate.js
+```
+
+They play hundreds of random problems through every mode, method, level, and option, and fail if anything breaks. They test behaviour, not appearance, so layout changes still need a look in a browser.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
