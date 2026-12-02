@@ -2,134 +2,514 @@
 //
 // Run with:  node tests/simulate.js
 //
-// There is no browser here. The script below pulls the page's JavaScript out
-// of index.html, gives it a minimal stand-in for the browser's document, and
-// then plays hundreds of random problems through every mode, method, level
-// and option, answering both correctly and incorrectly. It fails loudly if
-// anything throws, if the generated HTML has unbalanced tags, or if text like
-// "undefined" or "NaN" appears on the page.
+// There is no browser here. This script loads app.js with a minimal stand-in
+// for the browser's document, then plays hundreds of random problems through
+// every mode, method, level and option, answering both correctly and
+// incorrectly. It stops with an error if anything throws, if the HTML the
+// page builds has unbalanced tags, or if text like "undefined" or "NaN"
+// reaches the screen.
 //
-// It checks behaviour, not appearance: layout, colours, focus and the Desmos
-// graph still need a look in a real browser.
-//
-// The style is terse because it grew alongside the page. T.* gives access to
-// the page's own functions and state; html.app is the last rendered work area.
-const fs=require('fs');
-const path=require('path');
-const page=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
-const pageScript=page.match(/\n<script>\n([\s\S]*?)<\/script>\n<\/body>/)[1];
-const html={};
-const mk=(id)=>({id,_h:'',set innerHTML(v){html[id]=v;this._h=v},get innerHTML(){return this._h},textContent:'',value:'',hidden:false,style:{},classList:{toggle(){}},
-  addEventListener(){},querySelector(sel){return null},querySelectorAll(){return[]},getBoundingClientRect(){return{left:0,top:0,width:10,height:10,bottom:10}},setAttribute(){},getAttribute(){return null},focus(){},appendChild(){}});
-const els={};
-globalThis.window={addEventListener(){}};globalThis.navigator={platform:'MacIntel'};
-globalThis.document={getElementById:(id)=>id==='ans'||id==='wrap'||id==='dcalc'||id==='dwrap'||id==='dfallback'?null:(els[id]=els[id]||mk(id)),querySelectorAll:()=>[],createElement:()=>mk('x'),head:mk('head'),fonts:null};
-globalThis.setTimeout=(f)=>0;
-eval(pageScript+';globalThis.T={get S(){return S},get OPT(){return OPT},nz,frac,toNum,G,newProblem,render,checkStep,checkFinal,checkFour,checkPair,checkExpand,judge,checkSplit,checkPiece,checkFactored,finish,pick,predict,poly,def,signed}');
-const bal=(h)=>{for(const t of ['div','p','table','tr','td','th','button','section','span','svg','form']){const o=(h.match(new RegExp('<'+t+'[ >]','g'))||[]).length,c=(h.match(new RegExp('</'+t+'>','g'))||[]).length;if(o!==c)throw new Error('unbalanced '+t+' '+o+'/'+c+' phase '+T.S.phase)}if(/undefined|NaN/.test(h))throw new Error('bad text in '+T.S.phase+': '+h.match(/.{40}(undefined|NaN).{40}/)[0])};
+// It checks behaviour, not appearance: layout, colours, focus, the arcs and
+// the Desmos graph still need a look in a real browser.
 
-const R=()=>{T.render(true);bal(html.app)};
-const graphEnd=()=>{const S=T.S;if(S.phase!=='done')throw new Error('not done: '+S.phase);R();if(/data-act="new"/.test(html.app))throw new Error('new problem shown before graph');if(!/Before you see the graph/.test(html.app))throw new Error('no graph pred');for(const q of ['gx','gy']){const L=q==='gx'?S.optsX:S.optsY;const wi=L.findIndex(o=>!o.ok);T.predict(q,String(wi));R();if(S.pred[q]||!/Not quite/.test(S.msg.text)||!/disabled/.test(html.app))throw new Error('retry '+q);if(Math.random()<0.02)console.log(S.a,S.b,'|',S.msg.text);T.predict(q,String(L.findIndex(o=>o.ok)));R()}if(!/class="graph"/.test(html.app)||!/data-act="new"/.test(html.app))throw new Error('no graph or new button')};
-function foil(clean){
-  T.newProblem(true);const S=T.S;bal(html.app);const want=T.poly([S.a*S.b,S.a+S.b,1]);
-  if(S.level===1){
-    if(!/class="letter/.test(html.app))throw new Error('L1 letters missing');
-    for(const k of ['F','O','I','L']){S.active=k;S.msg=null;R();if(k==='L'&&!S.pred.L){T.predict('L','pos');R()}
-      if(!clean&&k==='F'){T.checkStep('x');R()}const d=T.def(k);T.checkStep(T.signed(d.coef,d.pow));R()}
-    if(!S.pred.X){T.predict('X','zero');R()}T.pick('O');T.pick('I');R();T.checkFinal(want);
-  } else if(S.level===2){
-    if(S.phase!=='four'||/class="letter/.test(html.app)||/class="box"/.test(html.app))throw new Error('L2 layout');
-    if(!clean){T.checkFour('x^2+1');R()}
-    T.checkFour('x^2+'+S.b+'x+'+S.a+'x+'+(S.a*S.b));R();
-    if(S.phase==='final'){T.checkFinal(want)} 
-  } else {
-    if(S.phase!=='final'||/class="box"/.test(html.app))throw new Error('L3 layout');
-    if(!clean){T.checkFinal('x^2+1');R()}T.checkFinal(want);
+const fs = require('fs');
+const path = require('path');
+
+// ---------------------------------------------------------------------------
+// A stand-in for the browser
+// ---------------------------------------------------------------------------
+
+// The most recent HTML written into each element, keyed by element id.
+const rendered = {};
+
+function fakeElement(id) {
+  return {
+    id,
+    value: '',
+    textContent: '',
+    hidden: false,
+    style: {},
+    classList: { add() {}, remove() {}, toggle() {} },
+    set innerHTML(html) {
+      rendered[id] = html;
+    },
+    get innerHTML() {
+      return rendered[id] || '';
+    },
+    addEventListener() {},
+    appendChild() {},
+    focus() {},
+    setAttribute() {},
+    getAttribute() {
+      return null;
+    },
+    querySelector() {
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+    getBoundingClientRect() {
+      return { left: 0, top: 0, bottom: 10, width: 10, height: 10 };
+    },
+  };
+}
+
+// Elements the page only draws on or measures. Returning null for these makes
+// the page skip arc drawing and the Desmos embed, which need a real browser.
+const NOT_PRESENT = ['ans', 'wrap', 'dcalc', 'dwrap', 'dfallback'];
+const elements = {};
+
+globalThis.window = { addEventListener() {} };
+globalThis.navigator = { platform: 'MacIntel' };
+globalThis.setTimeout = () => 0;
+globalThis.document = {
+  head: fakeElement('head'),
+  fonts: null,
+  createElement: () => fakeElement('created'),
+  querySelectorAll: () => [],
+  getElementById(id) {
+    if (NOT_PRESENT.includes(id)) return null;
+    if (!elements[id]) elements[id] = fakeElement(id);
+    return elements[id];
+  },
+};
+
+// Load the page's script and expose the functions and state the tests use.
+const appSource = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+const page = eval(`${appSource}
+;({
+  get problem() { return problem; },
+  session, options, nz,
+  newProblem, render, def, signed, poly, predict, pick,
+  checkStep, checkFour, checkFinal,
+  checkSplit, checkPiece,
+  checkPair, checkExpand, judge, checkFactored,
+})`);
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+const workArea = () => rendered.app;
+const chance = (p) => Math.random() < p;
+
+function fail(message) {
+  const { a, b, phase } = page.problem;
+  throw new Error(`${message} (a = ${a}, b = ${b}, phase = ${phase})`);
+}
+
+function expect(condition, message) {
+  if (!condition) fail(message);
+}
+
+// Redraw the work area and check that the HTML is well formed.
+function render() {
+  page.render(true);
+  const html = workArea();
+  const tags = ['div', 'p', 'table', 'tr', 'td', 'th', 'button', 'section', 'span', 'svg', 'form'];
+  for (const tag of tags) {
+    const opened = (html.match(new RegExp(`<${tag}[ >]`, 'g')) || []).length;
+    const closed = (html.match(new RegExp(`</${tag}>`, 'g')) || []).length;
+    expect(opened === closed, `unbalanced <${tag}>: ${opened} opened, ${closed} closed`);
   }
-  graphEnd();
+  const bad = html.match(/.{0,40}(undefined|NaN).{0,40}/);
+  expect(!bad, `bad text on screen: ${bad && bad[0]}`);
 }
-let trace=[];
-for(let i=0;i<7;i++){foil(true);trace.push(T.G.foil.level)}
-for(let i=0;i<5;i++){foil(false);trace.push(T.G.foil.level)}
-console.log('foil levels after each problem:',trace.join(' '));
-if(trace.join('')!=='112223332211'.slice(0,12))console.log('NOTE: unexpected trace');
-for(let i=0;i<300;i++){foil(Math.random()<0.7)}
-T.G.mode='factor';
-function factor(clean){
-  T.newProblem(true);const S=T.S;bal(html.app);const a=S.a,b=S.b;
-  if(S.level===1){
-    if(S.phase!=='pairs')throw new Error('factor phase');
-    T.checkPair('zz','1');R();
-    if(!clean){T.checkPair(String(a),String(b+1));R()}
-    T.checkPair(String(a),String(b));R();if(!/id="fs"/.test(html.app))throw new Error('no expand input');
-    T.checkPair(String(b),String(a));
-    if(!clean){T.checkExpand('x^2+1');R()}
-    T.checkExpand(T.poly([a*b,a+b,1]));R();if(!/data-act="judge"/.test(html.app))throw new Error('no judge');
-    if(!clean){T.judge('no');R()}
-    T.judge('yes');R();if(!S.f.found||!/data-form="factored"/.test(html.app))throw new Error('not found');
-  } else { if(S.phase!=='ffinal'||!/data-form="factored"/.test(html.app)||/data-form="pair"/.test(html.app))throw new Error('factor L2 layout'); }
-  T.checkFactored('x+3');R();
-  if(!clean){T.checkFactored('(x+'+(a+50)+')(x-'+(Math.abs(b)+50)+')');R();if(!/Your answer next to the original/.test(html.app))throw new Error('no wrong graph')}
-  const f=n=>(n<0?'-':'+')+Math.abs(n);
-  T.checkFactored(a===b&&Math.random()<0.5?'(x'+f(a)+')^2':'( x '+f(b)+' ) (x'+f(a)+')');
-  graphEnd();
-}
-trace=[];for(let i=0;i<4;i++){factor(true);trace.push(T.G.factor.level)}for(let i=0;i<3;i++){factor(false);trace.push(T.G.factor.level)}
-console.log('factor levels:',trace.join(' '));
-for(let i=0;i<300;i++){factor(Math.random()<0.6)}
-// other pair that multiplies but wrong sum
-T.G.factor.level=1;T.newProblem(true);{const S=T.S;S.a=-3;S.b=7;T.checkPair('1','-21');R();T.checkExpand('x^2-20x-21');R();console.log(S.msg.text);T.judge('no');R();console.log(S.msg.text);T.checkPair('3','−7');R();T.checkExpand('x²−4x−21');T.judge('no');R();T.checkPair('-3','7');T.checkExpand('x^2+7x-3x-21');console.log(S.msg.text);T.checkExpand('x^2+4x-21');R();T.judge('yes');R();console.log(S.msg.text, S.f.found);console.log(html.app.match(/<table class="pairs">.*?<\/table>/)[0].replace(/<[^>]+>/g,' ').replace(/ +/g,' '));T.checkFactored('(x+3)(x-7)');console.log(S.msg.text);T.checkFactored('(x-3)(x+7)');console.log(S.phase);R();console.log(html.app.match(/<p class="result"[^>]*>.*?<\/p>/)[0])}
 
-T.G.mode='foil';
-function meth(m,clean){
-  T.G.foil.level=1;T.G.foil.clean=0;T.G.foil.rough=0;T.G.method=m;T.newProblem(true);const S=T.S;bal(html.app);const a=S.a,b=S.b,want=T.poly([a*b,a+b,1]);
-  if(/class="letter/.test(html.app))throw new Error(m+': letters shown');
-  if(m==='box'){
-    if(!/class="cell"/.test(html.app)||!/data-act="method"/.test(html.app))throw new Error('box layout');
-    for(const k of ['L','F','I','O']){S.active=k;S.msg=null;R();if(k==='L'&&!S.pred.L){if(!/this product/.test(html.app))throw new Error('box pred wording');T.predict('L','pos');R()}
-      if(!clean&&k==='F'){T.checkStep('x');R()}const d=T.def(k);T.checkStep(T.signed(d.coef,d.pow));R()}
-    if(S.phase!=='pick')throw new Error('box not pick');
-    if(!S.pred.X){T.predict('X','zero');R()}
-    if(!/data-act="pick"/.test(html.app)||!/Tap the two cells/.test(html.app))throw new Error('box pick ui');
-    T.pick('F');T.pick('O');R();T.pick('O');T.pick('I');R();
-  } else {
-    if(!/data-form="split"/.test(html.app)||/class="box"/.test(html.app))throw new Error('dist layout');
-    T.checkSplit('','');R();
-    if(!clean){T.checkSplit('x',String(-b));R();T.checkSplit('3','4');R()}
-    T.checkSplit(Math.random()<0.5?'x':'1x',(b>0&&Math.random()<0.5?'+':'')+b);R();if(S.dz.stage!=='pieces'||!/id="a1"/.test(html.app)||!/id="a2"/.test(html.app))throw new Error('split failed '+b);
-    T.checkPiece(T.poly([a*b,b,0]),'p2');if(S.dz.done.p2||!/id="a2"[^>]*disabled/.test(html.app))throw new Error('p2 not locked');const ord=['p1','p2'];
-    for(const w of ord){const good=w==='p1'?T.poly([0,a,1]):T.poly([a*b,b,0]);
-      if(!clean){T.checkPiece('x^2+99',w);R();T.checkPiece(w==='p1'?T.poly([0,-a,1]):T.poly([-a*b,b,0]),w);R();if(!/data-act="showpiece"/.test(html.app))throw new Error('no show me')}
-      T.checkPiece(good,w);R();if(!S.dz.done[w])throw new Error(w+' failed')}
-    if(S.phase!=='pick')throw new Error('pieces not finished');
-    if(!S.pred.X){T.predict('X','zero');R()}
-    T.pick('O');T.pick('I');R();
+// The simplified answer x² + (a + b)x + ab, as the student would type it.
+function simplified() {
+  const { a, b } = page.problem;
+  return page.poly([page.nz(a * b), page.nz(a + b), 1]);
+}
+
+function resetLevel(mode, level) {
+  Object.assign(page.session[mode], { level, clean: 0, rough: 0 });
+}
+
+// Answer the two "where does it cross the axis" questions, first wrongly and
+// then correctly, and check that the graph and the New problem button appear
+// only afterwards.
+function answerAxisQuestionsAndSeeGraph() {
+  const problem = page.problem;
+  expect(problem.phase === 'done', 'problem should be finished');
+  render();
+  expect(/Before you see the graph/.test(workArea()), 'axis question missing');
+  expect(!/data-act="new"/.test(workArea()), 'New problem shown before the graph');
+  for (const question of ['gx', 'gy']) {
+    const choices = question === 'gx' ? problem.optsX : problem.optsY;
+    page.predict(question, String(choices.findIndex((c) => !c.ok)));
+    render();
+    expect(!problem.pred[question], `${question}: a wrong choice should allow a retry`);
+    expect(/Not quite/.test(problem.msg.text), `${question}: wrong choice needs feedback`);
+    expect(/disabled/.test(workArea()), `${question}: wrong choice should be crossed out`);
+    page.predict(question, String(choices.findIndex((c) => c.ok)));
+    render();
   }
-  if(S.phase!=='final')throw new Error(m+' not final');
-  T.checkFinal(want);graphEnd();
+  expect(/class="graph"/.test(workArea()), 'graph missing');
+  expect(/data-act="new"/.test(workArea()), 'New problem button missing');
 }
-for(let i=0;i<250;i++){meth('box',Math.random()<0.6);meth('dist',Math.random()<0.6)}
-T.G.method='dist';T.G.foil.level=1;T.newProblem(true);{const S=T.S;S.a=-3;S.b=-7;S.dz.stage='split';R();const txt=h=>h.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
- T.checkSplit('x','-7');R();console.log(txt(html.app.match(/<div class="pieces".*?<p class="hint">/)[0]));
- T.checkPiece('x^2-3x','p1');R();console.log(S.msg.text);console.log(txt(html.app.match(/<div class="pieces".*?<p class="hint">/)[0]));T.checkPiece('-7x-21','p2');console.log(S.msg.text);T.checkPiece('-7x+21','p2');console.log(S.phase);}
 
-// ---- options: squares only, fractions
-T.G.mode='foil';T.OPT.squares=true;
-for(let i=0;i<60;i++){T.G.foil.level=1+(i%3);T.G.method='foil';T.newProblem(true);if(T.S.a!==T.S.b||Math.abs(T.S.a)>25)throw new Error('squares option');}
-let big=0;for(let i=0;i<200;i++){T.newProblem(true);if(Math.abs(T.S.a)>12)big++}if(!big)throw new Error('squares never exceed 12');
-T.OPT.squares=false;T.OPT.fractions=true;let nfr=0;
-for(let i=0;i<300;i++){const cl=Math.random()<0.6;T.G.method='foil';
-  T.G.foil.level=1;T.G.foil.clean=0;T.G.foil.rough=0;foil(cl);
-  if(!Number.isInteger(T.S.a)||!Number.isInteger(T.S.b))nfr++;
-  meth('box',cl);meth('dist',cl);
-  T.G.foil.level=2;T.G.foil.clean=0;foil(cl);T.G.foil.level=3;T.G.foil.clean=0;foil(cl);}
-if(nfr<200)throw new Error('fractions rarely generated: '+nfr);
-T.OPT.squares=true;for(let i=0;i<100;i++){T.G.foil.level=1;T.G.foil.clean=0;T.G.foil.rough=0;T.G.method='dist';T.newProblem(true);if(T.S.a!==T.S.b)throw new Error('fraction squares');meth('dist',true)}
-T.OPT.squares=false;T.G.mode='factor';for(let i=0;i<50;i++){T.G.factor.level=1;T.newProblem(true);if(!Number.isInteger(T.S.a)||!Number.isInteger(T.S.b))throw new Error('fractions leaked into factor mode')}
-T.G.mode='foil';T.G.method='foil';T.G.foil.level=1;T.newProblem(true);{const Q=T.S;Q.a=T.nz(-3/2);Q.b=T.nz(2/3);const txt=h=>h.replace(/<span class="fr"[^>]*><span[^>]*>(\d+)<\/span><span[^>]*>(\d+)<\/span><\/span>/g,'[$1/$2]').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
- Q.active='O';T.render(true);console.log((html.app.match(/aria-label="[^"]*over[^"]*"/g)||[]).slice(0,3).join(' ; '));console.log(txt(html.app.match(/<div class="expr".*?<\/div>/)[0]),'|',txt(html.app.match(/<p class="prompt">.*?<\/p>/)[0]));
- for(const r of ['2/3x','2x/3','(2/3)x','0.6667x','x2/3','2/3']){Q.steps.O.done=false;Q.msg=null;T.checkStep(r);console.log('  O:',JSON.stringify(r),'->',Q.steps.O.done?'accepted':'rejected: '+(Q.msg&&Q.msg.text))}
- for(const k of ['F','I','L']){Q.active=k;const dd=T.def(k);T.checkStep(T.signed(dd.coef,dd.pow))}
- console.log('  four terms:',['F','O','I','L'].map(k=>T.signed(T.def(k).coef,T.def(k).pow)).join(' , '),'| simplified:',T.poly([T.nz(Q.a*Q.b),T.nz(Q.a+Q.b),1]));
- Q.pred.X='skip';Q.phase='pick';T.pick('O');T.pick('I');T.checkFinal('x^2 - 5/6x - 1');console.log('  final:',Q.phase);}
+function answerSignPredictionIfAsked(question, answer) {
+  if (page.problem.pred[question]) return;
+  page.predict(question, answer);
+  render();
+}
+
+function combineLikeTermsAndFinish(clean) {
+  const problem = page.problem;
+  expect(problem.phase === 'pick', 'should be choosing like terms');
+  answerSignPredictionIfAsked('X', 'zero');
+  if (!clean) {
+    page.pick('F');
+    page.pick('L'); // not like terms: should be rejected, and counts as a miss
+    render();
+  }
+  page.pick('O');
+  page.pick('I');
+  render();
+  expect(problem.phase === 'final', 'should be typing the simplified answer');
+  page.checkFinal(simplified());
+}
+
+// ---------------------------------------------------------------------------
+// Multiply mode, FOIL method, levels 1 to 3
+// ---------------------------------------------------------------------------
+
+function playMultiply(clean) {
+  page.newProblem(true);
+  const problem = page.problem;
+  const { a, b } = problem;
+  render();
+
+  if (problem.level === 1) {
+    expect(/class="letter/.test(workArea()), 'level 1 should show the FOIL letters');
+    for (const letter of ['F', 'O', 'I', 'L']) {
+      problem.active = letter;
+      problem.msg = null;
+      render();
+      if (letter === 'L') answerSignPredictionIfAsked('L', 'pos');
+      if (!clean && letter === 'F') {
+        page.checkStep('x'); // wrong: the First product is x²
+        render();
+      }
+      const step = page.def(letter);
+      page.checkStep(page.signed(step.coef, step.pow));
+      render();
+    }
+    combineLikeTermsAndFinish(clean);
+  } else if (problem.level === 2) {
+    expect(problem.phase === 'four', 'level 2 should ask for all four terms');
+    expect(!/class="letter/.test(workArea()), 'level 2 should hide the letters');
+    if (!clean) {
+      page.checkFour('x^2+1');
+      render();
+    }
+    page.checkFour(`x^2+${b}x+${a}x+${page.nz(a * b)}`);
+    render();
+    // A perfect square or difference of squares can be accepted as already simplified.
+    if (problem.phase === 'final') page.checkFinal(simplified());
+  } else {
+    expect(problem.phase === 'final', 'level 3 should go straight to the final answer');
+    if (!clean) {
+      page.checkFinal('x^2+1');
+      render();
+    }
+    page.checkFinal(simplified());
+  }
+  answerAxisQuestionsAndSeeGraph();
+}
+
+// ---------------------------------------------------------------------------
+// Multiply mode, Area and Distribute methods (level 1 only)
+// ---------------------------------------------------------------------------
+
+function playMethod(method, clean) {
+  resetLevel('foil', 1);
+  page.session.method = method;
+  page.newProblem(true);
+  const problem = page.problem;
+  const { a, b } = problem;
+  render();
+  expect(!/class="letter/.test(workArea()), `${method}: FOIL letters should be hidden`);
+
+  if (method === 'box') {
+    expect(/class="cell"/.test(workArea()), 'area model cells missing');
+    for (const cell of ['L', 'F', 'I', 'O']) {
+      problem.active = cell;
+      problem.msg = null;
+      render();
+      if (cell === 'L' && !problem.pred.L) {
+        expect(/this product/.test(workArea()), 'area method should not mention FOIL names');
+        answerSignPredictionIfAsked('L', 'pos');
+      }
+      if (!clean && cell === 'F') {
+        page.checkStep('x');
+        render();
+      }
+      const step = page.def(cell);
+      page.checkStep(page.signed(step.coef, step.pow));
+      render();
+    }
+    expect(problem.phase === 'pick', 'area: should be choosing like terms');
+    answerSignPredictionIfAsked('X', 'zero');
+    expect(/Tap the two cells/.test(workArea()), 'area: like terms are picked in the box');
+    if (!clean) {
+      page.pick('F');
+      page.pick('O'); // not like terms
+      render();
+    }
+    page.pick('O');
+    page.pick('I');
+    render();
+    expect(problem.phase === 'final', 'area: should be typing the simplified answer');
+    page.checkFinal(simplified());
+  } else {
+    // Step 1: fill the two blanks in  = ☐(x + a) + ☐(x + a)
+    expect(/data-form="split"/.test(workArea()), 'distribute: blanks missing');
+    page.checkSplit('', '');
+    render();
+    if (!clean) {
+      page.checkSplit('x', String(-b)); // wrong sign
+      render();
+      page.checkSplit('3', '4');
+      render();
+    }
+    page.checkSplit(chance(0.5) ? 'x' : '1x', (b > 0 && chance(0.5) ? '+' : '') + b);
+    render();
+    expect(problem.distribute.stage === 'pieces', 'distribute: blanks should be accepted');
+
+    // Step 2: distribute each piece, first x(x + a), then b(x + a)
+    const firstPiece = page.poly([0, a, 1]);
+    const secondPiece = page.poly([page.nz(a * b), b, 0]);
+    page.checkPiece(secondPiece, 'p2');
+    expect(!problem.distribute.done.p2, 'distribute: second piece should be locked at first');
+    expect(/id="a2"[^>]*disabled/.test(workArea()), 'distribute: second box should be disabled');
+    for (const [piece, right, wrongSigns] of [
+      ['p1', firstPiece, page.poly([0, -a, 1])],
+      ['p2', secondPiece, page.poly([page.nz(-a * b), b, 0])],
+    ]) {
+      if (!clean) {
+        page.checkPiece('x^2+99', piece);
+        render();
+        page.checkPiece(wrongSigns, piece);
+        render();
+        expect(/data-act="showpiece"/.test(workArea()), 'distribute: Show me should appear');
+      }
+      page.checkPiece(right, piece);
+      render();
+      expect(problem.distribute.done[piece], `distribute: ${piece} should be accepted`);
+    }
+    combineLikeTermsAndFinish(clean);
+  }
+  answerAxisQuestionsAndSeeGraph();
+}
+
+// ---------------------------------------------------------------------------
+// Factor mode, levels 1 and 2
+// ---------------------------------------------------------------------------
+
+function playFactor(clean) {
+  page.newProblem(true);
+  const problem = page.problem;
+  const { a, b } = problem;
+  const factoring = problem.factoring;
+  render();
+
+  if (problem.level === 1) {
+    expect(problem.phase === 'pairs', 'factor level 1 should list pairs');
+    page.checkPair('zz', '1'); // not numbers
+    render();
+    if (!clean) {
+      page.checkPair(String(a), String(b + 1)); // wrong product
+      render();
+    }
+    page.checkPair(String(a), String(b));
+    render();
+    expect(/id="fs"/.test(workArea()), 'factor: should ask to multiply the pair out');
+    page.checkPair(String(b), String(a)); // same pair again: ignored
+    if (!clean) {
+      page.checkExpand('x^2+1');
+      render();
+    }
+    page.checkExpand(simplified());
+    render();
+    expect(/data-act="judge"/.test(workArea()), 'factor: should ask whether it matches');
+    if (!clean) {
+      page.judge('no'); // wrong: it does match
+      render();
+    }
+    page.judge('yes');
+    render();
+    expect(factoring.found, 'factor: the matching pair should be recognised');
+  } else {
+    expect(problem.phase === 'ffinal', 'factor level 2 should skip the pair table');
+    expect(!/data-form="pair"/.test(workArea()), 'factor level 2 should not show pair entry');
+  }
+
+  expect(/data-form="factored"/.test(workArea()), 'factor: answer box missing');
+  page.checkFactored('x+3'); // unreadable format
+  render();
+  if (!clean) {
+    page.checkFactored(`(x+${a + 50})(x-${Math.abs(b) + 50})`);
+    render();
+    expect(/Your answer next to the original/.test(workArea()), 'factor: comparison graph missing');
+  }
+  const signed = (n) => (n < 0 ? '-' : '+') + Math.abs(n);
+  const asSquare = a === b && chance(0.5);
+  page.checkFactored(asSquare ? `(x${signed(a)})^2` : `( x ${signed(b)} ) (x${signed(a)})`);
+  answerAxisQuestionsAndSeeGraph();
+}
+
+// ---------------------------------------------------------------------------
+// The test run
+// ---------------------------------------------------------------------------
+
+function section(name, body) {
+  body();
+  console.log(`ok  ${name}`);
+}
+
+section('levels rise after three clean problems and fall after two with misses', () => {
+  const levels = [];
+  for (let i = 0; i < 7; i++) {
+    playMultiply(true);
+    levels.push(page.session.foil.level);
+  }
+  for (let i = 0; i < 5; i++) {
+    playMultiply(false);
+    levels.push(page.session.foil.level);
+  }
+  const expected = '1 1 2 2 2 3 3 3 2 2 1 1';
+  if (levels.join(' ') !== expected) throw new Error(`levels were ${levels.join(' ')}`);
+});
+
+section('Multiply with FOIL: 300 random problems across all levels', () => {
+  for (let i = 0; i < 300; i++) playMultiply(chance(0.7));
+});
+
+section('Factor: 300 random problems across both levels', () => {
+  page.session.mode = 'factor';
+  const levels = [];
+  for (let i = 0; i < 4; i++) {
+    playFactor(true);
+    levels.push(page.session.factor.level);
+  }
+  if (levels.join(' ') !== '1 1 2 2') throw new Error(`factor levels were ${levels.join(' ')}`);
+  for (let i = 0; i < 300; i++) playFactor(chance(0.6));
+});
+
+section('Factor: a wrong pair is rejected and the right one is found', () => {
+  resetLevel('factor', 1);
+  page.newProblem(true);
+  const problem = page.problem;
+  problem.a = -3;
+  problem.b = 7;
+  page.checkPair('1', '-21');
+  page.checkExpand('x^2-20x-21');
+  page.judge('no');
+  page.checkPair('3', '−7'); // typed with a real minus sign
+  page.checkExpand('x²−4x−21');
+  page.judge('no');
+  expect(!problem.factoring.found, 'no pair should match yet');
+  page.checkPair('-3', '7');
+  page.checkExpand('x^2+7x-3x-21'); // equal but not combined: should be refused
+  expect(/combine the x terms/.test(problem.msg.text), 'uncombined expansion should be refused');
+  page.checkExpand('x^2+4x-21');
+  page.judge('yes');
+  expect(problem.factoring.found, 'the pair −3 and 7 should match');
+  page.checkFactored('(x+3)(x-7)');
+  expect(/check the signs/.test(problem.msg.text), 'flipped signs should get a specific hint');
+  page.checkFactored('(x-3)(x+7)');
+  expect(problem.phase === 'done', 'correct factoring should finish the problem');
+});
+
+section('Area and Distribute methods: 250 random problems each', () => {
+  page.session.mode = 'foil';
+  for (let i = 0; i < 250; i++) {
+    playMethod('box', chance(0.6));
+    playMethod('dist', chance(0.6));
+  }
+});
+
+section('Option: perfect squares only, with numbers above 12', () => {
+  page.session.mode = 'foil';
+  page.session.method = 'foil';
+  page.options.squares = true;
+  let largest = 0;
+  for (let i = 0; i < 260; i++) {
+    resetLevel('foil', 1 + (i % 3));
+    page.newProblem(true);
+    const { a, b } = page.problem;
+    expect(a === b && Math.abs(a) <= 25, 'squares option should give (x + a)(x + a), |a| ≤ 25');
+    largest = Math.max(largest, Math.abs(a));
+  }
+  if (largest <= 12) throw new Error('squares never went above 12');
+  page.options.squares = false;
+});
+
+section('Option: fractions, through every method and level', () => {
+  page.options.fractions = true;
+  let withFractions = 0;
+  for (let i = 0; i < 300; i++) {
+    const clean = chance(0.6);
+    page.session.method = 'foil';
+    resetLevel('foil', 1);
+    playMultiply(clean);
+    if (!Number.isInteger(page.problem.a) || !Number.isInteger(page.problem.b)) withFractions++;
+    playMethod('box', clean);
+    playMethod('dist', clean);
+    resetLevel('foil', 2);
+    page.session.method = 'foil';
+    playMultiply(clean);
+    resetLevel('foil', 3);
+    playMultiply(clean);
+  }
+  if (withFractions < 200) throw new Error(`only ${withFractions} of 300 problems had fractions`);
+
+  page.options.squares = true;
+  for (let i = 0; i < 100; i++) {
+    playMethod('dist', true);
+    expect(page.problem.a === page.problem.b, 'fractions + squares should give a square');
+  }
+  page.options.squares = false;
+
+  page.session.mode = 'factor';
+  for (let i = 0; i < 50; i++) {
+    resetLevel('factor', 1);
+    page.newProblem(true);
+    const { a, b } = page.problem;
+    expect(Number.isInteger(a) && Number.isInteger(b), 'Factor mode should stay whole-number');
+  }
+  page.session.mode = 'foil';
+});
+
+section('Fractions can be typed several ways', () => {
+  page.session.method = 'foil';
+  resetLevel('foil', 1);
+  page.newProblem(true);
+  const problem = page.problem;
+  problem.a = page.nz(-3 / 2);
+  problem.b = page.nz(2 / 3);
+  problem.active = 'O'; // Outer product is x · 2/3
+  for (const [typed, accepted] of [
+    ['2/3x', true],
+    ['2x/3', true],
+    ['(2/3)x', true],
+    ['0.6667x', true],
+    ['x2/3', false],
+    ['2/3', false],
+  ]) {
+    problem.steps.O.done = false;
+    page.checkStep(typed);
+    expect(
+      problem.steps.O.done === accepted,
+      `"${typed}" should be ${accepted ? 'accepted' : 'refused'}`,
+    );
+  }
+  render();
+  expect(/aria-label="[^"]*3 over 2/.test(workArea()), 'fractions should have a spoken form');
+  expect(/class="fr"/.test(workArea()), 'fractions should be drawn stacked');
+});
+
 console.log('all ok');

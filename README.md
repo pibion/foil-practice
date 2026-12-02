@@ -51,21 +51,38 @@ Arrow keys move between the FOIL letters and between the terms; Enter selects. E
 
 ## Running it yourself
 
-Everything is in `index.html`. There is no build step and no server: open the file in a browser, or host it on any static site.
+There is no build step and no server. Keep `index.html`, `style.css`, and `app.js` together, then open `index.html` in a browser or host the three files on any static site.
 
-The final graph uses the Desmos API. If you host your own copy, request your own API key from Desmos and replace the one in `index.html`. Without Desmos, the page falls back to a built-in static graph.
+The final graph uses the Desmos API. If you host your own copy, request your own API key from Desmos and replace the one in `app.js`. Without Desmos, the page falls back to a built-in static graph.
 
 ## Development
 
-The page's markup, styles, and script are all in `index.html`. The script starts with an overview comment describing the state objects and the phases a problem moves through, and is divided into labelled sections.
+There is no build step. The page is three files:
 
-To check a change, run the simulation tests (Node.js, no dependencies):
+- `index.html`: the markup.
+- `style.css`: the styles, in labelled sections.
+- `app.js`: the script. It starts with an overview of the state objects and the phases a problem moves through, and is divided into labelled sections.
+
+Two test scripts check a change:
 
 ```
 node tests/simulate.js
 ```
 
-They play hundreds of random problems through every mode, method, level, and option, and fail if anything breaks. They test behaviour, not appearance, so layout changes still need a look in a browser.
+plays hundreds of random problems through every mode, method, level, and option by calling the page's functions directly. It needs only Node.js.
+
+```
+npm install --no-save jsdom
+node tests/events.js
+```
+
+loads the real page into a simulated browser and works through a problem in each mode and method by clicking, typing, and submitting forms.
+
+Both test behaviour, not appearance, so layout changes still need a look in a browser. The code is formatted with [Prettier](https://prettier.io/) using the settings in `.prettierrc`:
+
+```
+npx prettier --write app.js style.css tests
+```
 
 ## License
 
