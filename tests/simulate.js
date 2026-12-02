@@ -80,11 +80,11 @@ const appSource = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 const page = eval(`${appSource}
 ;({
   get problem() { return problem; },
-  session, options, nz,
-  newProblem, render, def, signed, poly, predict, pick,
+  session, options, exact,
+  newProblem, render, stepInfo, signedTerm, polynomialText, answerPrediction, pickTerm,
   checkStep, checkFour, checkFinal,
   checkSplit, checkPiece,
-  checkPair, checkExpand, judge, checkFactored,
+  checkPair, checkExpand, judgePair, checkFactored,
 })`);
 
 // ---------------------------------------------------------------------------
@@ -120,7 +120,7 @@ function render() {
 // The simplified answer x² + (a + b)x + ab, as the student would type it.
 function simplified() {
   const { a, b } = page.problem;
-  return page.poly([page.nz(a * b), page.nz(a + b), 1]);
+  return page.polynomialText([page.exact(a * b), page.exact(a + b), 1]);
 }
 
 function resetLevel(mode, level) {
@@ -138,12 +138,12 @@ function answerAxisQuestionsAndSeeGraph() {
   expect(!/data-act="new"/.test(workArea()), 'New problem shown before the graph');
   for (const question of ['gx', 'gy']) {
     const choices = question === 'gx' ? problem.optsX : problem.optsY;
-    page.predict(question, String(choices.findIndex((c) => !c.ok)));
+    page.answerPrediction(question, String(choices.findIndex((c) => !c.ok)));
     render();
     expect(!problem.pred[question], `${question}: a wrong choice should allow a retry`);
     expect(/Not quite/.test(problem.msg.text), `${question}: wrong choice needs feedback`);
     expect(/disabled/.test(workArea()), `${question}: wrong choice should be crossed out`);
-    page.predict(question, String(choices.findIndex((c) => c.ok)));
+    page.answerPrediction(question, String(choices.findIndex((c) => c.ok)));
     render();
   }
   expect(/class="graph"/.test(workArea()), 'graph missing');
@@ -152,7 +152,7 @@ function answerAxisQuestionsAndSeeGraph() {
 
 function answerSignPredictionIfAsked(question, answer) {
   if (page.problem.pred[question]) return;
-  page.predict(question, answer);
+  page.answerPrediction(question, answer);
   render();
 }
 
@@ -161,12 +161,12 @@ function combineLikeTermsAndFinish(clean) {
   expect(problem.phase === 'pick', 'should be choosing like terms');
   answerSignPredictionIfAsked('X', 'zero');
   if (!clean) {
-    page.pick('F');
-    page.pick('L'); // not like terms: should be rejected, and counts as a miss
+    page.pickTerm('F');
+    page.pickTerm('L'); // not like terms: should be rejected, and counts as a miss
     render();
   }
-  page.pick('O');
-  page.pick('I');
+  page.pickTerm('O');
+  page.pickTerm('I');
   render();
   expect(problem.phase === 'final', 'should be typing the simplified answer');
   page.checkFinal(simplified());
@@ -193,8 +193,8 @@ function playMultiply(clean) {
         page.checkStep('x'); // wrong: the First product is x²
         render();
       }
-      const step = page.def(letter);
-      page.checkStep(page.signed(step.coef, step.pow));
+      const step = page.stepInfo(letter);
+      page.checkStep(page.signedTerm(step.coef, step.pow));
       render();
     }
     combineLikeTermsAndFinish(clean);
@@ -205,7 +205,7 @@ function playMultiply(clean) {
       page.checkFour('x^2+1');
       render();
     }
-    page.checkFour(`x^2+${b}x+${a}x+${page.nz(a * b)}`);
+    page.checkFour(`x^2+${b}x+${a}x+${page.exact(a * b)}`);
     render();
     // A perfect square or difference of squares can be accepted as already simplified.
     if (problem.phase === 'final') page.checkFinal(simplified());
@@ -247,20 +247,20 @@ function playMethod(method, clean) {
         page.checkStep('x');
         render();
       }
-      const step = page.def(cell);
-      page.checkStep(page.signed(step.coef, step.pow));
+      const step = page.stepInfo(cell);
+      page.checkStep(page.signedTerm(step.coef, step.pow));
       render();
     }
     expect(problem.phase === 'pick', 'area: should be choosing like terms');
     answerSignPredictionIfAsked('X', 'zero');
     expect(/Tap the two cells/.test(workArea()), 'area: like terms are picked in the box');
     if (!clean) {
-      page.pick('F');
-      page.pick('O'); // not like terms
+      page.pickTerm('F');
+      page.pickTerm('O'); // not like terms
       render();
     }
-    page.pick('O');
-    page.pick('I');
+    page.pickTerm('O');
+    page.pickTerm('I');
     render();
     expect(problem.phase === 'final', 'area: should be typing the simplified answer');
     page.checkFinal(simplified());
@@ -280,14 +280,14 @@ function playMethod(method, clean) {
     expect(problem.distribute.stage === 'pieces', 'distribute: blanks should be accepted');
 
     // Step 2: distribute each piece, first x(x + a), then b(x + a)
-    const firstPiece = page.poly([0, a, 1]);
-    const secondPiece = page.poly([page.nz(a * b), b, 0]);
+    const firstPiece = page.polynomialText([0, a, 1]);
+    const secondPiece = page.polynomialText([page.exact(a * b), b, 0]);
     page.checkPiece(secondPiece, 'p2');
     expect(!problem.distribute.done.p2, 'distribute: second piece should be locked at first');
     expect(/id="a2"[^>]*disabled/.test(workArea()), 'distribute: second box should be disabled');
     for (const [piece, right, wrongSigns] of [
-      ['p1', firstPiece, page.poly([0, -a, 1])],
-      ['p2', secondPiece, page.poly([page.nz(-a * b), b, 0])],
+      ['p1', firstPiece, page.polynomialText([0, -a, 1])],
+      ['p2', secondPiece, page.polynomialText([page.exact(-a * b), b, 0])],
     ]) {
       if (!clean) {
         page.checkPiece('x^2+99', piece);
@@ -336,10 +336,10 @@ function playFactor(clean) {
     render();
     expect(/data-act="judge"/.test(workArea()), 'factor: should ask whether it matches');
     if (!clean) {
-      page.judge('no'); // wrong: it does match
+      page.judgePair('no'); // wrong: it does match
       render();
     }
-    page.judge('yes');
+    page.judgePair('yes');
     render();
     expect(factoring.found, 'factor: the matching pair should be recognised');
   } else {
@@ -407,16 +407,16 @@ section('Factor: a wrong pair is rejected and the right one is found', () => {
   problem.b = 7;
   page.checkPair('1', '-21');
   page.checkExpand('x^2-20x-21');
-  page.judge('no');
+  page.judgePair('no');
   page.checkPair('3', '−7'); // typed with a real minus sign
   page.checkExpand('x²−4x−21');
-  page.judge('no');
+  page.judgePair('no');
   expect(!problem.factoring.found, 'no pair should match yet');
   page.checkPair('-3', '7');
   page.checkExpand('x^2+7x-3x-21'); // equal but not combined: should be refused
   expect(/combine the x terms/.test(problem.msg.text), 'uncombined expansion should be refused');
   page.checkExpand('x^2+4x-21');
-  page.judge('yes');
+  page.judgePair('yes');
   expect(problem.factoring.found, 'the pair −3 and 7 should match');
   page.checkFactored('(x+3)(x-7)');
   expect(/check the signs/.test(problem.msg.text), 'flipped signs should get a specific hint');
@@ -489,8 +489,8 @@ section('Fractions can be typed several ways', () => {
   resetLevel('foil', 1);
   page.newProblem(true);
   const problem = page.problem;
-  problem.a = page.nz(-3 / 2);
-  problem.b = page.nz(2 / 3);
+  problem.a = page.exact(-3 / 2);
+  problem.b = page.exact(2 / 3);
   problem.active = 'O'; // Outer product is x · 2/3
   for (const [typed, accepted] of [
     ['2/3x', true],

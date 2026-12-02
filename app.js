@@ -19,13 +19,16 @@
 // render().
 //
 // Numbers are plain JS numbers. Fractions are kept exact by rounding every
-// result through nz(); fmtAbs() turns a number back into text like "3/2".
+// result through exact(); formatMagnitude() turns a number back into text
+// like "3/2", and stackFractions() draws that as a stacked fraction.
 //
 // tests/simulate.js drives hundreds of random problems through this code.
 // ======================================================================
-const ORDER = ['F', 'O', 'I', 'L'];
-const NAMES = { F: 'First', O: 'Outer', I: 'Inner', L: 'Last' };
+const FOIL_ORDER = ['F', 'O', 'I', 'L'];
+const STEP_NAMES = { F: 'First', O: 'Outer', I: 'Inner', L: 'Last' };
+const options = { squares: false, fractions: false };
 let problem = {};
+// Which Distribute box the student is typing in, so the arcs can follow it.
 let focusPiece = null;
 let focusBlank = 'd1';
 const session = {
@@ -38,133 +41,170 @@ const session = {
 // ======================================================================
 // NUMBERS AND FORMATTING
 // ======================================================================
-const options = { squares: false, fractions: false };
-function nz(x) {
+// Round to the nearest 1/3600 so that equal fractions are equal numbers.
+// 3600 is a common multiple of every denominator the page can produce.
+function exact(x) {
   return Math.round(x * 3600) / 3600;
 }
-function frac(x) {
+
+// The magnitude of x as a fraction in lowest terms.
+function toFraction(x) {
   x = Math.abs(x);
-  for (let d = 1; d <= 3600; d++) {
-    const n = x * d;
-    if (Math.abs(n - Math.round(n)) < 1e-7) return { n: Math.round(n), d };
+  for (let denominator = 1; denominator <= 3600; denominator++) {
+    const scaled = x * denominator;
+    if (Math.abs(scaled - Math.round(scaled)) < 1e-7)
+      return { numerator: Math.round(scaled), denominator };
   }
-  return { n: Math.round(x * 3600), d: 3600 };
+  return { numerator: Math.round(x * 3600), denominator: 3600 };
 }
-function fmtAbs(x) {
-  const f = frac(x);
-  return f.d === 1 ? `${f.n}` : `${f.n}/${f.d}`;
+
+// A number without its sign, as text: "5" or "3/2".
+function formatMagnitude(x) {
+  const fraction = toFraction(x);
+  return fraction.denominator === 1
+    ? `${fraction.numerator}`
+    : `${fraction.numerator}/${fraction.denominator}`;
 }
-function sayAbs(x) {
-  const f = frac(x);
-  return f.d === 1 ? `${f.n}` : `${f.n} over ${f.d}`;
+
+// The same, as a screen reader should say it: "3 over 2".
+function spokenMagnitude(x) {
+  const fraction = toFraction(x);
+  return fraction.denominator === 1
+    ? `${fraction.numerator}`
+    : `${fraction.numerator} over ${fraction.denominator}`;
 }
-function ltx(x) {
-  const f = frac(x);
-  return f.d === 1 ? `${f.n}` : `\\frac{${f.n}}{${f.d}}`;
+
+// The same, in the LaTeX that Desmos expects.
+function latexNumber(x) {
+  const fraction = toFraction(x);
+  return fraction.denominator === 1
+    ? `${fraction.numerator}`
+    : `\\frac{${fraction.numerator}}{${fraction.denominator}}`;
 }
-function toNum(raw) {
-  const t = String(raw).replace(/\s+/g, '').replace(/[−–—]/g, '-'),
-    m = /^([+-]?)(\d+(?:\.\d+)?)(?:\/(\d+))?$/.exec(t);
-  if (!m || (m[3] && +m[3] === 0)) return null;
-  const v = +m[2] / (m[3] ? +m[3] : 1);
-  return nz(m[1] === '-' ? -v : v);
+
+// Read a typed number: an integer, a decimal or a fraction like -3/2.
+function parseNumber(raw) {
+  const cleaned = String(raw).replace(/\s+/g, '').replace(/[−–—]/g, '-');
+  const match = /^([+-]?)(\d+(?:\.\d+)?)(?:\/(\d+))?$/.exec(cleaned);
+  if (!match || (match[3] && +match[3] === 0)) return null;
+  const value = +match[2] / (match[3] ? +match[3] : 1);
+  return exact(match[1] === '-' ? -value : value);
 }
+
 function gcd(a, b) {
   return b ? gcd(b, a % b) : a;
 }
-function rint(max) {
-  const n = 1 + Math.floor(Math.random() * max);
-  return Math.random() < 0.5 ? -n : n;
+
+function randomSignedInteger(max) {
+  const magnitude = 1 + Math.floor(Math.random() * max);
+  return Math.random() < 0.5 ? -magnitude : magnitude;
 }
-function rfrac(halves) {
-  let ds = halves ? [2, 2, 2, 3, 4] : [2, 2, 3, 4, 5],
-    d = ds[Math.floor(Math.random() * ds.length)],
-    n;
+
+function randomFraction(halves) {
+  const denominators = halves ? [2, 2, 2, 3, 4] : [2, 2, 3, 4, 5];
+  const denominator = denominators[Math.floor(Math.random() * denominators.length)];
+  let numerator;
   do {
-    n = 1 + Math.floor(Math.random() * (d === 2 ? 9 : 7));
-  } while (gcd(n, d) !== 1);
-  return nz(((Math.random() < 0.5 ? -1 : 1) * n) / d);
+    numerator = 1 + Math.floor(Math.random() * (denominator === 2 ? 9 : 7));
+  } while (gcd(numerator, denominator) !== 1);
+  return exact(((Math.random() < 0.5 ? -1 : 1) * numerator) / denominator);
 }
-function rnd() {
-  return rint(12);
+
+function randomNumber() {
+  return randomSignedInteger(12);
 }
-function mag(c, pow) {
-  const m = Math.abs(c);
-  if (pow === 0) return fmtAbs(m);
-  return `${m === 1 ? '' : fmtAbs(m)}x${pow === 2 ? '²' : ''}`;
+
+// One term without its sign: "7x", "x²", "3/2". pow is the power of x.
+function unsignedTerm(coefficient, power) {
+  const magnitude = Math.abs(coefficient);
+  if (power === 0) return formatMagnitude(magnitude);
+  return `${magnitude === 1 ? '' : formatMagnitude(magnitude)}x${power === 2 ? '²' : ''}`;
 }
-function signed(c, pow) {
-  return (c < 0 ? '−' : '') + mag(c, pow);
+
+// A term as it appears first in an expression: "−7x".
+function signedTerm(coefficient, power) {
+  return (coefficient < 0 ? '−' : '') + unsignedTerm(coefficient, power);
 }
-function joined(c, pow) {
-  return (c < 0 ? '− ' : '+ ') + mag(c, pow);
+
+// A term as it appears after another one: "− 7x" or "+ 7x".
+function joinedTerm(coefficient, power) {
+  return (coefficient < 0 ? '− ' : '+ ') + unsignedTerm(coefficient, power);
 }
-function fac(n) {
-  return n < 0 ? `(−${fmtAbs(n)})` : fmtAbs(n);
+
+// A number written as a factor in a product: negatives get parentheses.
+function asFactor(number) {
+  return number < 0 ? `(−${formatMagnitude(number)})` : formatMagnitude(number);
 }
-function poly(c) {
-  let out = '';
-  for (let p = 2; p >= 0; p--) {
-    if (c[p] === 0) continue;
-    out += out ? ` ${joined(c[p], p)}` : signed(c[p], p);
+
+// coefs = [constant, x coefficient, x² coefficient] as text: "x² + 4x − 21".
+function polynomialText(coefs) {
+  let text = '';
+  for (let power = 2; power >= 0; power--) {
+    if (coefs[power] === 0) continue;
+    text += text ? ` ${joinedTerm(coefs[power], power)}` : signedTerm(coefs[power], power);
   }
-  return out || '0';
+  return text || '0';
 }
-function def(k) {
-  const a = problem.a,
-    b = problem.b;
-  if (k === 'F') return { t: ['x1', 'x2'], l: 'x', r: 'x', pow: 2, coef: 1 };
-  if (k === 'O') return { t: ['x1', 'b'], l: 'x', r: fac(b), pow: 1, coef: b };
-  if (k === 'I') return { t: ['a', 'x2'], l: fac(a), r: 'x', pow: 1, coef: a };
-  return { t: ['a', 'b'], l: fac(a), r: fac(b), pow: 0, coef: nz(a * b) };
+
+// The four products of (x + a)(x + b). For each letter: which two terms of the
+// expression are multiplied, how each is written, and the product's
+// coefficient and power of x.
+function stepInfo(letter) {
+  const a = problem.a;
+  const b = problem.b;
+  if (letter === 'F') return { terms: ['x1', 'x2'], left: 'x', right: 'x', pow: 2, coef: 1 };
+  if (letter === 'O') return { terms: ['x1', 'b'], left: 'x', right: asFactor(b), pow: 1, coef: b };
+  if (letter === 'I') return { terms: ['a', 'x2'], left: asFactor(a), right: 'x', pow: 1, coef: a };
+  return { terms: ['a', 'b'], left: asFactor(a), right: asFactor(b), pow: 0, coef: exact(a * b) };
 }
-function esc(s) {
-  return String(s)
+
+function escapeHtml(text) {
+  return String(text)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
-const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
-function toSup(n) {
-  return String(n)
+
+const SUPERSCRIPT_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+function toSuperscript(number) {
+  return String(number)
     .split('')
-    .map((d) => {
-      return SUP.charAt(+d);
-    })
+    .map((digit) => SUPERSCRIPT_DIGITS.charAt(+digit))
     .join('');
 }
-function fromSup(t) {
-  return t
+
+function fromSuperscript(text) {
+  return text
     .split('')
-    .map((c) => {
-      return SUP.indexOf(c);
-    })
+    .map((character) => SUPERSCRIPT_DIGITS.indexOf(character))
     .join('');
 }
-function tidy(v) {
-  v = v.replace(/\^(\d)/g, (m, d) => {
-    return SUP.charAt(+d);
-  });
-  return v.replace(/x[⁰¹²³⁴⁵⁶⁷⁸⁹]*(?:[*·×]?x[⁰¹²³⁴⁵⁶⁷⁸⁹]*)+/gi, (run) => {
-    let n = 0;
-    run.replace(/x([⁰¹²³⁴⁵⁶⁷⁸⁹]*)/gi, (m, e) => {
-      n += e ? +fromSup(e) : 1;
-      return m;
+
+// Tidy what is typed: x^2 becomes x², and products of x such as xx or x²x
+// collapse into a single power.
+function tidyTyping(text) {
+  text = text.replace(/\^(\d)/g, (match, digit) => SUPERSCRIPT_DIGITS.charAt(+digit));
+  return text.replace(/x[⁰¹²³⁴⁵⁶⁷⁸⁹]*(?:[*·×]?x[⁰¹²³⁴⁵⁶⁷⁸⁹]*)+/gi, (run) => {
+    let power = 0;
+    run.replace(/x([⁰¹²³⁴⁵⁶⁷⁸⁹]*)/gi, (match, exponent) => {
+      power += exponent ? +fromSuperscript(exponent) : 1;
+      return match;
     });
-    return `x${n === 1 ? '' : toSup(n)}`;
+    return `x${power === 1 ? '' : toSuperscript(power)}`;
   });
 }
-function pretty(raw) {
-  return tidy(raw.trim()).replace(/-/g, '−');
+
+function prettyTyping(raw) {
+  return tidyTyping(raw.trim()).replace(/-/g, '−');
 }
 
 // ======================================================================
 // READING WHAT THE STUDENT TYPED
 // parse() turns text such as "x^2 - 3/2x + 4" into coefficients [c0, c1, c2].
 // ======================================================================
-function parse(raw) {
-  let s = tidy(
+function parseExpression(raw) {
+  let text = tidyTyping(
     raw
       .toLowerCase()
       .replace(/\s+/g, '')
@@ -172,75 +212,76 @@ function parse(raw) {
       .replace(/[()]/g, '')
       .replace(/[·×]/g, '*'),
   );
-  s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (m) => {
-    return `^${fromSup(m)}`;
-  });
-  if (!s) return { err: 'empty' };
-  const pm = /^([+-]?)x\*\(?([+-]?)(\d+)\)?$/.exec(
+  text = text.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (match) => `^${fromSuperscript(match)}`);
+  if (!text) return { err: 'empty' };
+  const politeMatch = /^([+-]?)x\*\(?([+-]?)(\d+)\)?$/.exec(
     raw.toLowerCase().replace(/\s+/g, '').replace(/[−–—]/g, '-').replace(/[·×]/g, '*'),
   );
-  if (pm) {
-    const neg = (pm[1] === '-') !== (pm[2] === '-');
+  if (politeMatch) {
+    const negative = (politeMatch[1] === '-') !== (politeMatch[2] === '-');
     return {
       err: [
         `It's more polite to put the number in front of the variable. Write`,
-        ` ${neg ? '−' : ''}${pm[3]}x instead of`,
-        ` x*${pm[2] === '-' ? `(−${pm[3]})` : pm[3]} to be a polite mathematician.`,
+        ` ${negative ? '−' : ''}${politeMatch[3]}x instead of`,
+        ` x*${politeMatch[2] === '-' ? `(−${politeMatch[3]})` : politeMatch[3]} to be a polite mathematician.`,
       ].join(''),
     };
   }
-  const pn = /^[+-]?\d+\*x$/.exec(s);
-  if (pn)
+  const timesXMatch = /^[+-]?\d+\*x$/.exec(text);
+  if (timesXMatch)
     return {
-      err: `You can leave out the multiplication sign. Write ${pretty(s.replace('*', ''))}.`,
+      err: `You can leave out the multiplication sign. Write ${prettyTyping(text.replace('*', ''))}.`,
     };
-  if (s.indexOf('*') >= 0) return { err: 'star' };
-  const amb = /x(\d+)/.exec(s);
-  if (amb)
+  if (text.indexOf('*') >= 0) return { err: 'star' };
+  const ambiguous = /x(\d+)/.exec(text);
+  if (ambiguous)
     return {
       err: [
-        amb[1] === '2'
+        ambiguous[1] === '2'
           ? 'x2 could mean two things. For x squared, type x^2. For 2 times x, '
-          : `For x times ${amb[1]}, `,
-        `it's more polite to put the number first: write ${amb[1]}x.`,
+          : `For x times ${ambiguous[1]}, `,
+        `it's more polite to put the number first: write ${ambiguous[1]}x.`,
       ].join(''),
     };
-  s = s.replace(/\+-|-\+/g, '-').replace(/--/g, '+');
-  const parts = s.match(/[+-]?[^+-]+/g);
-  if (!parts || parts.join('') !== s) return { err: 'read' };
-  let c = [0, 0, 0],
-    other = false,
-    n1 = 0,
-    single = null,
-    terms = [];
+  text = text.replace(/\+-|-\+/g, '-').replace(/--/g, '+');
+  const parts = text.match(/[+-]?[^+-]+/g);
+  if (!parts || parts.join('') !== text) return { err: 'read' };
+  const coefs = [0, 0, 0];
+  let other = false;
+  let xTermCount = 0;
+  let single = null;
+  const terms = [];
   for (let i = 0; i < parts.length; i++) {
-    const m = /^([+-]?)(\d+(?:\.\d+)?)?(?:\/(\d+))?(?:(x)(?:\^(\d+))?)?(?:\/(\d+))?$/.exec(
+    const match = /^([+-]?)(\d+(?:\.\d+)?)?(?:\/(\d+))?(?:(x)(?:\^(\d+))?)?(?:\/(\d+))?$/.exec(
       parts[i],
     );
-    if (!m) return { err: 'read' };
-    const hasX = !!m[4],
-      pow = hasX ? (m[5] ? +m[5] : 1) : 0,
-      den = m[3] || m[6];
+    if (!match) return { err: 'read' };
+    const hasX = !!match[4];
+    const power = hasX ? (match[5] ? +match[5] : 1) : 0;
+    const denominator = match[3] || match[6];
     if (
-      (m[3] && m[6]) ||
-      (m[3] && m[2] === undefined) ||
-      (!hasX && m[2] === undefined) ||
-      (den && +den === 0)
+      (match[3] && match[6]) ||
+      (match[3] && match[2] === undefined) ||
+      (!hasX && match[2] === undefined) ||
+      (denominator && +denominator === 0)
     )
       return { err: 'read' };
-    const coef = nz((m[2] === undefined ? 1 : +m[2]) / (den ? +den : 1)) * (m[1] === '-' ? -1 : 1);
-    if (pow > 2) other = true;
-    else c[pow] = nz(c[pow] + coef);
-    if (pow === 1) n1++;
-    single = { pow, coef };
-    terms.push(`${pow}:${coef}`);
+    const coef =
+      exact((match[2] === undefined ? 1 : +match[2]) / (denominator ? +denominator : 1)) *
+      (match[1] === '-' ? -1 : 1);
+    if (power > 2) other = true;
+    else coefs[power] = exact(coefs[power] + coef);
+    if (power === 1) xTermCount++;
+    single = { pow: power, coef };
+    terms.push(`${power}:${coef}`);
   }
-  return { c, other, n: parts.length, n1, single, norm: s, terms };
+  return { coefs, other, termCount: parts.length, xTermCount, single, norm: text, terms };
 }
-function readErr(e) {
-  if (e.indexOf(' ') > 0) return e;
-  if (e === 'empty') return 'Type an answer first.';
-  if (e === 'star')
+
+function readErrorMessage(error) {
+  if (error.indexOf(' ') > 0) return error;
+  if (error === 'empty') return 'Type an answer first.';
+  if (error === 'star')
     return 'Multiply it out before you type it. For example, write 7x for x times 7.';
   return "I couldn't read that. Try something like x^2, -3x, or 12.";
 }
@@ -248,102 +289,114 @@ function readErr(e) {
 // ======================================================================
 // MULTIPLY MODE: NEW PROBLEMS AND ANSWER CHECKS
 // ======================================================================
-function newProblem(user, keep) {
-  const ka = problem.a,
-    kb = problem.b;
+// Pick the two numbers for a new problem, following the Options panel.
+function chooseNumbers() {
+  let a = randomNumber();
+  let b = randomNumber();
+  // About a quarter of problems are perfect squares, (x + a)(x + a), and an
+  // eighth are differences of squares, (x + a)(x − a).
+  const special = Math.random();
+  const applySpecialCase = () => {
+    if (special < 0.25) b = a;
+    else if (special < 0.375) b = -a;
+  };
+  applySpecialCase();
+
+  const useFractions = options.fractions && session.mode === 'foil';
+  if (useFractions) {
+    a = randomFraction(false);
+    b = Math.random() < 0.5 ? randomSignedInteger(6) : randomFraction(false);
+    applySpecialCase();
+    if (Math.random() < 0.5) [a, b] = [b, a];
+  }
+  if (options.squares) {
+    a = useFractions ? randomFraction(true) : randomSignedInteger(25);
+    b = a;
+  }
+  return { a, b };
+}
+
+// Start a new problem and draw it. userAction is true when the student asked
+// for it (so focus should move into it). keepNumbers reuses the current
+// numbers, for switching method on the same problem.
+function newProblem(userAction, keepNumbers) {
+  const previous = problem;
+  let { a, b } = chooseNumbers();
+  if (keepNumbers && previous.a) {
+    a = previous.a;
+    b = previous.b;
+  }
+
+  const level = session[session.mode].level;
+  const guidedMultiply = session.mode === 'foil' && level === 1;
+  let phase = 'foil';
+  if (session.mode === 'factor') phase = level === 1 ? 'pairs' : 'ffinal';
+  else if (level === 2) phase = 'four';
+  else if (level === 3) phase = 'final';
+
+  // Each sign question is asked on about half of the guided problems.
+  const skipLastSign = Math.random() < 0.5;
+  const skipXSign = Math.random() < 0.5;
+
   problem = {
-    a: rnd(),
-    b: rnd(),
-    steps: {},
-    active: null,
-    phase: 'foil',
+    a,
+    b,
+    level,
+    phase,
+    active: null, // the FOIL letter or area cell being worked on
+    msg: null, // feedback to show: { kind: 'good' | 'bad' | 'info', text }
+    steps: {}, // one entry per product: F, O, I, L
     picked: [],
     pairTried: [],
     finalTried: [],
     finalMisses: 0,
-    msg: null,
+    fourTried: [],
+    fourMisses: 0,
+    distribute: {
+      stage: 'split',
+      miss: 0,
+      done: { p1: false, p2: false },
+      pieceMisses: { p1: 0, p2: 0 },
+      tried: [],
+    },
+    factoring: { pairs: [], found: false, miss: 0, tried: [], finalMiss: 0 },
+    // Prediction questions: null = still to ask, 'skip' or 'done' = not shown.
+    pred: {
+      L: !guidedMultiply || skipLastSign || session.method === 'dist' ? 'skip' : null,
+      X: !guidedMultiply || skipXSign ? 'skip' : null,
+      gx: null,
+      gy: null,
+    },
   };
-  const kind = Math.random();
-  if (kind < 0.25) problem.b = problem.a;
-  else if (kind < 0.375) problem.b = -problem.a;
-  const useFr = options.fractions && session.mode === 'foil';
-  if (useFr) {
-    problem.a = rfrac(false);
-    problem.b = Math.random() < 0.5 ? rint(6) : rfrac(false);
-    if (kind < 0.25) problem.b = problem.a;
-    else if (kind < 0.375) problem.b = -problem.a;
-    if (Math.random() < 0.5) {
-      const sw = problem.a;
-      problem.a = problem.b;
-      problem.b = sw;
-    }
-  }
-  if (options.squares) {
-    problem.a = useFr ? rfrac(true) : rint(25);
-    problem.b = problem.a;
-  }
-  if (keep && ka) {
-    problem.a = ka;
-    problem.b = kb;
-  }
-  problem.distribute = {
-    stage: 'split',
-    miss: 0,
-    done: { p1: false, p2: false },
-    pm: { p1: 0, p2: 0 },
-    tried: [],
-  };
+  FOIL_ORDER.forEach((letter) => {
+    problem.steps[letter] = { done: false, tried: [], misses: 0 };
+  });
+  makeAxisChoices();
   focusPiece = null;
   focusBlank = 'd1';
-  problem.pred = {
-    L: Math.random() < 0.5 ? 'skip' : null,
-    X: Math.random() < 0.5 ? 'skip' : null,
-    gx: null,
-    gy: null,
-  };
-  makeOptions();
-  problem.level = session[session.mode].level;
-  problem.fourTried = [];
-  problem.fourMisses = 0;
-  problem.factoring = { pairs: [], found: false, miss: 0, tried: [], finalMiss: 0 };
-  if (session.mode === 'factor') {
-    problem.phase = problem.level === 1 ? 'pairs' : 'ffinal';
-    problem.pred.L = problem.pred.X = 'skip';
-  } else if (problem.level === 2) {
-    problem.phase = 'four';
-    problem.pred.L = problem.pred.X = 'skip';
-  } else if (problem.level === 3) {
-    problem.phase = 'final';
-    problem.pred.L = problem.pred.X = 'skip';
-  } else if (session.method === 'dist') problem.pred.L = 'skip';
-  ORDER.forEach((k) => {
-    problem.steps[k] = { done: false, tried: [], misses: 0 };
-  });
-  render(user === true);
+  render(userAction === true);
 }
 
 function checkStep(raw) {
-  const k = problem.active,
-    st = problem.steps[k],
-    d = def(k),
-    p = parse(raw);
-  if (p.err) {
-    problem.msg = { kind: 'bad', text: readErr(p.err) };
+  const letter = problem.active;
+  const stepState = problem.steps[letter];
+  const step = stepInfo(letter);
+  const parsed = parseExpression(raw);
+  if (parsed.err) {
+    problem.msg = { kind: 'bad', text: readErrorMessage(parsed.err) };
     return;
   }
-  if (p.n !== 1) {
+  if (parsed.termCount !== 1) {
     problem.msg = {
       kind: 'bad',
       text: 'This box takes just one term: the product of the two highlighted pieces.',
     };
     return;
   }
-  const t = p.single;
-  if (!p.other && t.pow === d.pow && t.coef === d.coef) {
-    st.done = true;
-    const left = ORDER.filter((x) => {
-      return !problem.steps[x].done;
-    });
+  const term = parsed.single;
+  if (!parsed.other && term.pow === step.pow && term.coef === step.coef) {
+    stepState.done = true;
+    const left = FOIL_ORDER.filter((x) => !problem.steps[x].done);
     if (left.length)
       problem.msg = {
         kind: 'good',
@@ -359,104 +412,101 @@ function checkStep(raw) {
     }
     return;
   }
-  if (
-    st.tried.some((x) => {
-      return x.norm === p.norm;
-    })
-  ) {
+  if (stepState.tried.some((x) => x.norm === parsed.norm)) {
     problem.msg = { kind: 'bad', text: 'You already tried that one.' };
     return;
   }
-  st.tried.push({ norm: p.norm, show: pretty(raw) });
-  st.misses++;
+  stepState.tried.push({ norm: parsed.norm, show: prettyTyping(raw) });
+  stepState.misses++;
   problem.missed = true;
   let text;
-  if (t.pow === d.pow && t.coef === -d.coef)
+  if (term.pow === step.pow && term.coef === -step.coef)
     text = 'Right size, wrong sign. Look at the signs of the two pieces you are multiplying.';
-  else if (t.coef === d.coef && t.pow !== d.pow)
+  else if (term.coef === step.coef && term.pow !== step.pow)
     text = "The number is right. Check how many x's you are multiplying.";
   else text = 'Not quite. Multiply the two highlighted pieces.';
   problem.msg = { kind: 'bad', text };
 }
-function kind(k) {
-  return k === 'F' ? 'an x² term' : k === 'L' ? 'a plain number' : 'an x term';
+
+function termKind(letter) {
+  return letter === 'F' ? 'an x² term' : letter === 'L' ? 'a plain number' : 'an x term';
 }
-function pick(k) {
-  problem.lastPick = k;
-  const i = problem.picked.indexOf(k);
+
+function pickTerm(letter) {
+  problem.lastPick = letter;
+  const i = problem.picked.indexOf(letter);
   if (i >= 0) {
     problem.picked.splice(i, 1);
     problem.msg = null;
     return;
   }
-  problem.picked.push(k);
+  problem.picked.push(letter);
   if (problem.picked.length < 2) {
     problem.msg = null;
     return;
   }
-  const p = problem.picked.slice().sort((x, y) => {
-    return ORDER.indexOf(x) - ORDER.indexOf(y);
-  });
+  const pair = problem.picked.slice().sort((x, y) => FOIL_ORDER.indexOf(x) - FOIL_ORDER.indexOf(y));
   problem.picked = [];
-  if (p[0] === 'O' && p[1] === 'I') {
+  if (pair[0] === 'O' && pair[1] === 'I') {
     problem.phase = 'final';
     problem.msg = {
       kind: 'good',
       text:
-        nz(problem.a + problem.b) === 0
+        exact(problem.a + problem.b) === 0
           ? 'Yes. Those are like terms, and here they add to zero.'
           : 'Yes. Both are a number times x, so they combine.',
     };
     return;
   }
-  const A = def(p[0]),
-    B = def(p[1]);
-  const label = `${signed(A.coef, A.pow)} and ${signed(B.coef, B.pow)}`;
+  const first = stepInfo(pair[0]);
+  const second = stepInfo(pair[1]);
+  const label = `${signedTerm(first.coef, first.pow)} and ${signedTerm(second.coef, second.pow)}`;
   if (problem.pairTried.indexOf(label) < 0) problem.pairTried.push(label);
   problem.missed = true;
   problem.msg = {
     kind: 'bad',
-    text: `${label} can't be combined: one is ${kind(p[0])}, the other is ${kind(p[1])}.`,
+    text: `${label} can't be combined: one is ${termKind(pair[0])}, the other is ${termKind(pair[1])}.`,
   };
 }
+
 function checkFinal(raw) {
-  const p = parse(raw),
-    want = [nz(problem.a * problem.b), nz(problem.a + problem.b), 1];
-  if (p.err) {
-    problem.msg = { kind: 'bad', text: readErr(p.err) };
+  const parsed = parseExpression(raw);
+  const want = [exact(problem.a * problem.b), exact(problem.a + problem.b), 1];
+  if (parsed.err) {
+    problem.msg = { kind: 'bad', text: readErrorMessage(parsed.err) };
     return;
   }
-  const eq = !p.other && p.c[0] === want[0] && p.c[1] === want[1] && p.c[2] === want[2];
-  if (eq && p.n1 > 1) {
+  const equal =
+    !parsed.other &&
+    parsed.coefs[0] === want[0] &&
+    parsed.coefs[1] === want[1] &&
+    parsed.coefs[2] === want[2];
+  if (equal && parsed.xTermCount > 1) {
     problem.msg = {
       kind: 'bad',
       text: "That's equal, but the x terms aren't combined yet. Add them into one term.",
     };
     return;
   }
-  if (eq) {
+  if (equal) {
     finish();
     return;
   }
-  if (
-    problem.finalTried.some((x) => {
-      return x.norm === p.norm;
-    })
-  ) {
+  if (problem.finalTried.some((x) => x.norm === parsed.norm)) {
     problem.msg = { kind: 'bad', text: 'You already tried that one.' };
     return;
   }
-  problem.finalTried.push({ norm: p.norm, show: pretty(raw) });
+  problem.finalTried.push({ norm: parsed.norm, show: prettyTyping(raw) });
   problem.finalMisses++;
   problem.missed = true;
-  problem.lastWrong = p.other ? null : p.c;
+  problem.lastWrong = parsed.other ? null : parsed.coefs;
   let text = 'Not quite.';
-  if (!p.other && p.c[2] === 1 && p.c[0] === want[0])
+  if (!parsed.other && parsed.coefs[2] === 1 && parsed.coefs[0] === want[0])
     text = [
-      `The x² and the number are right. Add the two x terms again: ${signed(problem.b, 1)}`,
-      ` ${joined(problem.a, 1)}.`,
+      `The x² and the number are right. Add the two x terms again: ${signedTerm(problem.b, 1)}`,
+      ` ${joinedTerm(problem.a, 1)}.`,
     ].join('');
-  else if (!p.other && p.c[2] === 1 && p.c[1] === want[1])
+  else if (!parsed.other && parsed.coefs[2] === 1 && parsed.coefs[1] === want[1])
     text = 'The x² and the x term are right. Check the plain number.';
   problem.msg = { kind: 'bad', text };
 }
@@ -468,21 +518,19 @@ function triedHtml(list) {
   if (!list.length) return '';
   return [
     `<div class="tried"><span>Already tried:</span>`,
-    list
-      .map((x) => {
-        return `<span class="chip">${esc(x.show || x)}</span>`;
-      })
-      .join(''),
+    list.map((x) => `<span class="chip">${escapeHtml(x.show || x)}</span>`).join(''),
     `</div>`,
   ].join('');
 }
-function msgHtml(extra) {
+
+function messageHtml(extra) {
   if (!problem.msg && !extra) return '<p class="msg"></p>';
   return [
     `<p class="msg ${problem.msg ? problem.msg.kind : 'info'}">`,
-    `<span>${problem.msg ? esc(problem.msg.text) : ''}</span>${extra || ''}</p>`,
+    `<span>${problem.msg ? escapeHtml(problem.msg.text) : ''}</span>${extra || ''}</p>`,
   ].join('');
 }
+
 function inputHtml(label, brief) {
   return [
     `<form class="ans" data-form="1" autocomplete="off">`,
@@ -511,29 +559,30 @@ function finish() {
   problem.phase = 'done';
   problem.msg = null;
   problem.levelNote = '';
-  const g = session[session.mode];
+  const progress = session[session.mode];
   if (problem.missed) {
-    g.clean = 0;
-    g.rough++;
-    if (g.rough >= 2 && g.level > 1) {
-      g.level--;
-      g.rough = 0;
+    progress.clean = 0;
+    progress.rough++;
+    if (progress.rough >= 2 && progress.level > 1) {
+      progress.level--;
+      progress.rough = 0;
       problem.levelNote = 'down';
     }
   } else {
-    g.rough = 0;
-    g.clean++;
-    if (g.clean >= 3 && g.level < g.max) {
-      g.level++;
-      g.clean = 0;
+    progress.rough = 0;
+    progress.clean++;
+    if (progress.clean >= 3 && progress.level < progress.max) {
+      progress.level++;
+      progress.clean = 0;
       problem.levelNote = 'up';
     }
   }
 }
+
 function statusHtml() {
-  const g = session[session.mode];
+  const progress = session[session.mode];
   const pick =
-    session.mode === 'foil' && g.level === 1
+    session.mode === 'foil' && progress.level === 1
       ? [
           `<span class="methods" role="group" aria-label="Method">`,
           [
@@ -541,24 +590,25 @@ function statusHtml() {
             ['box', 'Area'],
             ['dist', 'Distribute'],
           ]
-            .map((m) => {
-              return [
-                `<button type="button" class="btn small meth" data-act="method" data-v="${m[0]}"`,
-                ` aria-pressed="${session.method === m[0]}">${m[1]}</button>`,
-              ].join('');
-            })
+            .map((method) =>
+              [
+                `<button type="button" class="btn small meth" data-act="method" data-v="${method[0]}"`,
+                ` aria-pressed="${session.method === method[0]}">${method[1]}</button>`,
+              ].join(''),
+            )
             .join(''),
           `</span>`,
         ].join('')
       : '';
   return [
-    `<p class="level"><span>Level ${g.level} of ${g.max}</span>${pick}`,
-    g.level > 1
+    `<p class="level"><span>Level ${progress.level} of ${progress.max}</span>${pick}`,
+    progress.level > 1
       ? '<button type="button" class="btn quiet small" data-act="steps">Bring back the steps</button>'
       : '',
     `</p>`,
   ].join('');
 }
+
 function levelNoteHtml() {
   if (problem.levelNote === 'up')
     return '<p class="note">Three clean problems in a row. The next one has fewer steps.</p>';
@@ -566,41 +616,49 @@ function levelNoteHtml() {
     return '<p class="note">The next problem brings back more steps.</p>';
   return '';
 }
-function doneHtml(resultHtml) {
+
+// The finished state shared by both modes: the result, any note, then the
+// axis questions followed by the graph and the New problem button.
+function doneHtml(resultHtml, shownMessage = 'Here is the answer.') {
   return [
     `<div class="work"><p class="msg good">`,
-    problem.shownFinal ? 'Here is the answer.' : 'Correct.',
+    problem.shownFinal ? shownMessage : 'Correct.',
     `</p><p class="result" id="result" tabindex="-1">${resultHtml}`,
     `</p>${noteHtml()}${levelNoteHtml()}`,
     problem.pred.gx && problem.pred.gy
       ? [
-          `${msgHtml() + graphView(null)}<div class="row">`,
+          `${messageHtml() + graphView(null)}<div class="row">`,
           `<button type="button" class="btn primary" data-act="new">New problem</button></div>`,
         ].join('')
-      : predHtml(problem.pred.gx ? 'gy' : 'gx'),
+      : predictionHtml(problem.pred.gx ? 'gy' : 'gx'),
     `</div>`,
   ].join('');
 }
+
 function checkFour(raw) {
-  const p = parse(raw),
-    want = [nz(problem.a * problem.b), nz(problem.a + problem.b), 1];
-  if (p.err) {
-    problem.msg = { kind: 'bad', text: readErr(p.err) };
+  const parsed = parseExpression(raw);
+  const want = [exact(problem.a * problem.b), exact(problem.a + problem.b), 1];
+  if (parsed.err) {
+    problem.msg = { kind: 'bad', text: readErrorMessage(parsed.err) };
     return;
   }
-  const eq = !p.other && p.c[0] === want[0] && p.c[1] === want[1] && p.c[2] === want[2];
-  if (eq) {
-    if (p.n1 <= 1 && p.n <= 3) {
-      ORDER.forEach((k) => {
-        problem.steps[k].done = true;
+  const equal =
+    !parsed.other &&
+    parsed.coefs[0] === want[0] &&
+    parsed.coefs[1] === want[1] &&
+    parsed.coefs[2] === want[2];
+  if (equal) {
+    if (parsed.xTermCount <= 1 && parsed.termCount <= 3) {
+      FOIL_ORDER.forEach((letter) => {
+        problem.steps[letter].done = true;
       });
       finish();
       return;
     }
-    const need = ['2:1', `1:${problem.b}`, `1:${problem.a}`, `0:${nz(problem.a * problem.b)}`]
+    const need = ['2:1', `1:${problem.b}`, `1:${problem.a}`, `0:${exact(problem.a * problem.b)}`]
       .sort()
       .join(' ');
-    if (p.terms.slice().sort().join(' ') !== need) {
+    if (parsed.terms.slice().sort().join(' ') !== need) {
       problem.msg = {
         kind: 'bad',
         text:
@@ -609,8 +667,8 @@ function checkFour(raw) {
       };
       return;
     }
-    ORDER.forEach((k) => {
-      problem.steps[k].done = true;
+    FOIL_ORDER.forEach((letter) => {
+      problem.steps[letter].done = true;
     });
     problem.phase = 'final';
     problem.msg = {
@@ -619,21 +677,17 @@ function checkFour(raw) {
     };
     return;
   }
-  if (
-    problem.fourTried.some((x) => {
-      return x.norm === p.norm;
-    })
-  ) {
+  if (problem.fourTried.some((x) => x.norm === parsed.norm)) {
     problem.msg = { kind: 'bad', text: 'You already tried that one.' };
     return;
   }
-  problem.fourTried.push({ norm: p.norm, show: pretty(raw) });
+  problem.fourTried.push({ norm: parsed.norm, show: prettyTyping(raw) });
   problem.fourMisses++;
   problem.missed = true;
   const text =
-    p.other || p.c[2] !== 1
+    parsed.other || parsed.coefs[2] !== 1
       ? 'Check the First product.'
-      : p.c[0] !== want[0]
+      : parsed.coefs[0] !== want[0]
         ? 'Check the Last product, especially its sign.'
         : 'Check the Outer and Inner products.';
   problem.msg = { kind: 'bad', text: `Not quite. ${text}` };
@@ -642,92 +696,97 @@ function checkFour(raw) {
 // ======================================================================
 // FACTOR MODE
 // ======================================================================
-function toInt(raw) {
-  const t = String(raw).replace(/\s+/g, '').replace(/[−–—]/g, '-');
-  return /^[+-]?\d+$/.test(t) ? parseInt(t, 10) : null;
+function parseInteger(raw) {
+  const cleaned = String(raw).replace(/\s+/g, '').replace(/[−–—]/g, '-');
+  return /^[+-]?\d+$/.test(cleaned) ? parseInt(cleaned, 10) : null;
 }
+
 function checkPair(mRaw, nRaw) {
-  const m = toInt(mRaw),
-    n = toInt(nRaw),
-    p = nz(problem.a * problem.b),
-    factoring = problem.factoring;
-  if (m === null || n === null) {
+  const first = parseInteger(mRaw);
+  const second = parseInteger(nRaw);
+  const product = exact(problem.a * problem.b);
+  const factoring = problem.factoring;
+  if (first === null || second === null) {
     problem.msg = { kind: 'bad', text: 'Enter two whole numbers, like 3 and -7.' };
     return;
   }
-  if (m * n !== p) {
+  if (first * second !== product) {
     factoring.miss++;
     problem.missed = true;
     problem.msg = {
       kind: 'bad',
-      text: `${fmtn(m)} × ${fmtn(n)} = ${fmtn(m * n)}, not ${fmtn(p)}.`,
+      text: `${formatNumber(first)} × ${formatNumber(second)} = ${formatNumber(first * second)}, not ${formatNumber(product)}.`,
     };
     return;
   }
   if (
-    factoring.pairs.some((r) => {
-      return (r.m === m && r.n === n) || (r.m === n && r.n === m);
-    })
+    factoring.pairs.some(
+      (pair) =>
+        (pair.first === first && pair.second === second) ||
+        (pair.first === second && pair.second === first),
+    )
   ) {
     problem.msg = { kind: 'bad', text: 'You already listed that pair.' };
     return;
   }
-  factoring.pairs.push({ m, n });
+  factoring.pairs.push({ first, second });
   problem.msg = {
     kind: 'good',
-    text: `Yes, ${fmtn(m)} × ${fmtn(n)} = ${fmtn(p)}. Now test this pair.`,
+    text: `Yes, ${formatNumber(first)} × ${formatNumber(second)} = ${formatNumber(product)}. Now test this pair.`,
   };
 }
+
 function checkExpand(raw) {
-  const factoring = problem.factoring,
-    row = factoring.pairs.filter((r) => {
-      return !r.exp;
-    })[0];
-  if (!row) return;
-  const p = parse(raw),
-    want = [row.m * row.n, row.m + row.n, 1];
-  if (p.err) {
-    problem.msg = { kind: 'bad', text: readErr(p.err) };
+  const factoring = problem.factoring;
+  const pair = factoring.pairs.filter((candidate) => !candidate.expanded)[0];
+  if (!pair) return;
+  const parsed = parseExpression(raw);
+  const want = [pair.first * pair.second, pair.first + pair.second, 1];
+  if (parsed.err) {
+    problem.msg = { kind: 'bad', text: readErrorMessage(parsed.err) };
     return;
   }
-  const eq = !p.other && p.c[0] === want[0] && p.c[1] === want[1] && p.c[2] === want[2];
-  if (eq && p.n1 > 1) {
+  const equal =
+    !parsed.other &&
+    parsed.coefs[0] === want[0] &&
+    parsed.coefs[1] === want[1] &&
+    parsed.coefs[2] === want[2];
+  if (equal && parsed.xTermCount > 1) {
     problem.msg = {
       kind: 'bad',
       text: "That's equal, but combine the x terms into one before you compare.",
     };
     return;
   }
-  if (!eq) {
+  if (!equal) {
     factoring.miss++;
     problem.missed = true;
     let text = 'Not quite. Use FOIL on these two factors.';
-    if (!p.other && p.c[2] === 1 && p.c[0] === want[0])
+    if (!parsed.other && parsed.coefs[2] === 1 && parsed.coefs[0] === want[0])
       text = 'The x² and the number are right. Add the Outer and Inner products again.';
-    else if (!p.other && p.c[2] === 1 && p.c[1] === want[1])
+    else if (!parsed.other && parsed.coefs[2] === 1 && parsed.coefs[1] === want[1])
       text = 'The x² and the x term are right. Check the Last product.';
     problem.msg = { kind: 'bad', text };
     return;
   }
-  row.exp = true;
+  pair.expanded = true;
   problem.msg = { kind: 'good', text: 'Yes, that is what this pair gives. Does it match?' };
 }
-function judge(v) {
-  const factoring = problem.factoring,
-    s = nz(problem.a + problem.b),
-    row = factoring.pairs.filter((r) => {
-      return r.exp && !r.judged;
-    })[0];
-  if (!row) return;
-  const match = row.m + row.n === s;
-  if ((v === 'yes') !== match) {
+
+function judgePair(answer) {
+  const factoring = problem.factoring;
+  const sum = exact(problem.a + problem.b);
+  const pair = factoring.pairs.filter((candidate) => candidate.expanded && !candidate.judged)[0];
+  if (!pair) return;
+  const match = pair.first + pair.second === sum;
+  if ((answer === 'yes') !== match) {
     factoring.miss++;
     problem.missed = true;
     problem.msg = { kind: 'bad', text: 'Look again. Compare the x terms.' };
     return;
   }
-  row.judged = true;
-  row.match = match;
+  pair.judged = true;
+  pair.match = match;
   if (match) {
     factoring.found = true;
     problem.msg = { kind: 'good', text: 'Right, it matches. That is the pair.' };
@@ -736,411 +795,441 @@ function judge(v) {
       kind: 'info',
       text: [
         `Right, the x term is `,
-        row.m + row.n === 0 ? 'missing' : signed(row.m + row.n, 1),
-        `, not ${s === 0 ? 'missing' : signed(s, 1)}. Try another pair.`,
+        pair.first + pair.second === 0 ? 'missing' : signedTerm(pair.first + pair.second, 1),
+        `, not ${sum === 0 ? 'missing' : signedTerm(sum, 1)}. Try another pair.`,
       ].join(''),
     };
 }
+
 function checkFactored(raw) {
-  const t = String(raw)
+  const cleaned = String(raw)
     .toLowerCase()
     .replace(/\s+/g, '')
     .replace(/[−–—]/g, '-')
     .replace(/²/g, '^2')
     .replace(/[·×*]/g, '');
-  let a = problem.a,
-    b = problem.b,
-    s = nz(a + b),
-    p = nz(a * b),
-    factoring = problem.factoring,
-    m,
-    n;
-  const two = /^\(x([+-]\d+)\)\(x([+-]\d+)\)$/.exec(t),
-    sq = /^\(x([+-]\d+)\)\^2$/.exec(t);
-  if (two) {
-    m = +two[1];
-    n = +two[2];
-  } else if (sq) {
-    m = n = +sq[1];
+  const a = problem.a;
+  const b = problem.b;
+  const sum = exact(a + b);
+  const product = exact(a * b);
+  const factoring = problem.factoring;
+  let first;
+  let second;
+  const twoFactors = /^\(x([+-]\d+)\)\(x([+-]\d+)\)$/.exec(cleaned);
+  const squared = /^\(x([+-]\d+)\)\^2$/.exec(cleaned);
+  if (twoFactors) {
+    first = +twoFactors[1];
+    second = +twoFactors[2];
+  } else if (squared) {
+    first = second = +squared[1];
   } else {
     problem.msg = { kind: 'bad', text: 'Write it like (x + 2)(x - 5).' };
     return;
   }
-  if ((m === a && n === b) || (m === b && n === a)) {
+  if ((first === a && second === b) || (first === b && second === a)) {
     finish();
     return;
   }
-  if (
-    factoring.tried.some((x) => {
-      return x.norm === t;
-    })
-  ) {
+  if (factoring.tried.some((x) => x.norm === cleaned)) {
     problem.msg = { kind: 'bad', text: 'You already tried that one.' };
     return;
   }
-  factoring.tried.push({ norm: t, show: pretty(raw) });
+  factoring.tried.push({ norm: cleaned, show: prettyTyping(raw) });
   factoring.finalMiss++;
   problem.missed = true;
-  problem.lastWrong = [m * n, m + n, 1];
+  problem.lastWrong = [first * second, first + second, 1];
   let text;
-  if ((m === -a && n === -b) || (m === -b && n === -a))
+  if ((first === -a && second === -b) || (first === -b && second === -a))
     text = 'Close: check the signs. Multiply your answer back out to test it.';
-  else if (m * n === p)
-    text = `Those multiply to ${fmtn(p)}, but they add to ${fmtn(m + n)}, not ${fmtn(s)}.`;
-  else if (m + n === s)
-    text = `Those add to ${fmtn(s)}, but they multiply to ${fmtn(m * n)}, not ${fmtn(p)}.`;
+  else if (first * second === product)
+    text = `Those multiply to ${formatNumber(product)}, but they add to ${formatNumber(first + second)}, not ${formatNumber(sum)}.`;
+  else if (first + second === sum)
+    text = `Those add to ${formatNumber(sum)}, but they multiply to ${formatNumber(first * second)}, not ${formatNumber(product)}.`;
   else text = 'Not quite. Multiply your answer back out to check it.';
   problem.msg = { kind: 'bad', text };
 }
+
 function factoredHtml() {
-  if (problem.a === problem.b) return `(<i>x</i> ${sgn(problem.a)})²`;
-  return `(<i>x</i> ${sgn(problem.a)})(<i>x</i> ${sgn(problem.b)})`;
+  if (problem.a === problem.b) return `(<i>x</i> ${signedNumber(problem.a)})²`;
+  return `(<i>x</i> ${signedNumber(problem.a)})(<i>x</i> ${signedNumber(problem.b)})`;
 }
+
+// Set every x in a piece of maths in italics.
+function italicX(text) {
+  return text.replace(/x/g, '<i>x</i>');
+}
+
+// A candidate pair of numbers, written as factors and multiplied out.
+function pairFactors(pair) {
+  return `(x ${signedNumber(pair.first)})(x ${signedNumber(pair.second)})`;
+}
+
+function pairExpansion(pair) {
+  return polynomialText([pair.first * pair.second, pair.first + pair.second, 1]);
+}
+
+// The record of pairs tested so far.
+function pairsTableHtml(pairs) {
+  const rows = pairs.map((pair) => {
+    const verdict = pair.match ? 'Yes ✓' : 'No';
+    return [
+      `<tr${pair.match ? ' class="win"' : ''}><td>${formatNumber(pair.first)} and ${formatNumber(pair.second)}</td>`,
+      `<td>${pair.expanded ? italicX(pairExpansion(pair)) : '…'}</td>`,
+      `<td>${pair.judged ? verdict : '…'}</td></tr>`,
+    ].join('');
+  });
+  return [
+    `<table class="pairs"><caption class="sr-only">Pairs you have tested</caption>`,
+    `<thead><tr><th scope="col">Pair</th><th scope="col">Multiplied out</th>`,
+    `<th scope="col">Match?</th></tr></thead><tbody>${rows.join('')}</tbody></table>`,
+  ].join('');
+}
+
+// Testing a pair, part 1: multiply its two factors out.
+function expandPairFormHtml(pair) {
+  return [
+    `<p class="prompt">Multiply out <span class="m">${italicX(pairFactors(pair))}</span> to test`,
+    ` this pair.</p><form class="ans" data-form="expand" autocomplete="off">`,
+    `<input id="fs" type="text" aria-label="${pairFactors(pair)} multiplied out"`,
+    ` autocapitalize="off" autocorrect="off" spellcheck="false">`,
+    `<button type="button" class="btn sq" tabindex="0" data-act="sq" aria-label="Insert`,
+    ` squared">x²</button><button type="submit" class="btn primary">Check</button></form>`,
+  ].join('');
+}
+
+// Testing a pair, part 2: does the result match the original?
+function judgePairHtml(pair, originalHtml) {
+  return [
+    `<p class="q">Does <span class="m">${italicX(pairExpansion(pair))}</span> match`,
+    ` <span class="m">${originalHtml}</span>?</p>`,
+    `<div class="opts" role="group" aria-label="Does it match?">`,
+    `<button type="button" class="btn opt" data-act="judge" data-v="yes">Yes, it matches`,
+    `</button><button type="button" class="btn opt" data-act="judge" data-v="no">No, try`,
+    ` another pair</button></div>`,
+  ].join('');
+}
+
+function pairEntryFormHtml() {
+  return [
+    `<form class="ans" data-form="pair" autocomplete="off">`,
+    `<input id="fm" class="num" type="text" aria-label="First number">`,
+    `<span class="m" aria-hidden="true">×</span><input id="fn" class="num" type="text"`,
+    ` aria-label="Second number"><button type="submit" class="btn primary">Add pair`,
+    `</button></form><p class="hint">Use <code>-</code> for negatives, and remember to`,
+    ` try both signs.</p>`,
+  ].join('');
+}
+
+function factoredFormHtml(pairFound) {
+  return [
+    `<p class="prompt"${pairFound ? ' style="margin-top:0.75rem"' : ''}>`,
+    pairFound ? 'Now write the factored form.' : 'Factor this expression.',
+    `</p><form class="ans" data-form="factored" autocomplete="off">`,
+    `<input id="ans" type="text" aria-label="Factored form" autocapitalize="off"`,
+    ` autocorrect="off" spellcheck="false"><button type="submit" class="btn`,
+    ` primary">Check</button></form><p class="hint">Write it like `,
+    `<code>(x + 2)(x - 5)</code>.</p>`,
+  ].join('');
+}
+
+// The whole Factor-mode panel.
 function factorHtml() {
-  const a = problem.a,
-    b = problem.b,
-    s = nz(a + b),
-    p = nz(a * b),
-    factoring = problem.factoring;
-  const expr = poly([p, s, 1]).replace(/x/g, '<i>x</i>');
-  let h = [
+  const { a, b, factoring } = problem;
+  const sum = exact(a + b);
+  const product = exact(a * b);
+  const original = italicX(polynomialText([product, sum, 1]));
+  const guided = problem.level === 1;
+  const canAnswer = !guided || factoring.found;
+
+  let html = [
     `<section class="panel"><h2 class="sr-only">Problem</h2>`,
     `<div class="expr-wrap flat">`,
-    `<div class="expr" role="img" aria-label="${sayPoly([p, s, 1])}">${expr}</div></div>`,
+    `<div class="expr" role="img" aria-label="${spokenPolynomial([product, sum, 1])}">${original}`,
+    `</div></div>`,
   ].join('');
-  if (problem.phase === 'done')
-    return [
-      h + doneHtml(`<span class="rp">${expr}</span> <span class="rp">= ${factoredHtml()}</span>`),
-      `</section>`,
-    ].join('');
-  h += '<div class="work">';
-  if (problem.level === 1) {
-    h += [
-      `<p class="prompt">Find two numbers that multiply to `,
-      `<b>${fmtn(p)}</b> and add to <b>${fmtn(s)}`,
-      `</b>. List pairs that multiply to ${fmtn(p)}, then multiply each pair out to test`,
-      ` it.</p>`,
-    ].join('');
-    const it = function (t) {
-      return t.replace(/x/g, '<i>x</i>');
-    };
-    const fx = function (r) {
-      return r.m === r.n ? `(x ${sgn(r.m)})(x ${sgn(r.n)})` : `(x ${sgn(r.m)})(x ${sgn(r.n)})`;
-    };
-    if (factoring.pairs.length) {
-      h += [
-        `<table class="pairs"><caption class="sr-only">Pairs you have tested</caption>`,
-        `<thead><tr><th scope="col">Pair</th><th scope="col">Multiplied out</th>`,
-        `<th scope="col">Match?</th></tr></thead><tbody>`,
-        factoring.pairs
-          .map((r) => {
-            return [
-              `<tr${r.match ? ' class="win"' : ''}><td>${fmtn(r.m)} and ${fmtn(r.n)}</td>`,
-              `<td>`,
-              r.exp ? it(poly([r.m * r.n, r.m + r.n, 1])) : '…',
-              `</td><td>${r.judged ? (r.match ? 'Yes ✓' : 'No') : '…'}</td></tr>`,
-            ].join('');
-          })
-          .join(''),
-        `</tbody></table>`,
-      ].join('');
-    }
-    const cur = factoring.pairs.filter((r) => {
-        return !r.judged;
-      })[0],
-      pending = !!cur;
-    if (cur && !cur.exp) {
-      h += [
-        `<p class="prompt">Multiply out <span class="m">${it(fx(cur))}</span> to test this`,
-        ` pair.</p><form class="ans" data-form="expand" autocomplete="off">`,
-        `<input id="fs" type="text" aria-label="${fx(cur)} multiplied out"`,
-        ` autocapitalize="off" autocorrect="off" spellcheck="false">`,
-        `<button type="button" class="btn sq" tabindex="0" data-act="sq" aria-label="Insert`,
-        ` squared">x²</button><button type="submit" class="btn primary">Check</button></form>`,
-      ].join('');
-    } else if (cur) {
-      h += [
-        `<p class="q">Does <span class="m">${it(poly([cur.m * cur.n, cur.m + cur.n, 1]))}`,
-        `</span> match <span class="m">${expr}</span>?</p>`,
-        `<div class="opts" role="group" aria-label="Does it match?">`,
-        `<button type="button" class="btn opt" data-act="judge" data-v="yes">Yes, it matches`,
-        `</button><button type="button" class="btn opt" data-act="judge" data-v="no">No, try`,
-        ` another pair</button></div>`,
-      ].join('');
-    }
-    if (!factoring.found && !pending) {
-      h += [
-        `<form class="ans" data-form="pair" autocomplete="off">`,
-        `<input id="fm" class="num" type="text" aria-label="First number">`,
-        `<span class="m" aria-hidden="true">×</span><input id="fn" class="num" type="text"`,
-        ` aria-label="Second number"><button type="submit" class="btn primary">Add pair`,
-        `</button></form><p class="hint">Use <code>-</code> for negatives, and remember to`,
-        ` try both signs.</p>`,
-      ].join('');
-    }
+  if (problem.phase === 'done') {
+    const result = `<span class="rp">${original}</span> <span class="rp">= ${factoredHtml()}</span>`;
+    return `${html}${doneHtml(result)}</section>`;
   }
-  if (problem.level === 2 || factoring.found) {
-    h += [
-      `<p class="prompt"`,
-      factoring.found ? ' style="margin-top:0.75rem"' : '',
-      `>`,
-      factoring.found ? 'Now write the factored form.' : 'Factor this expression.',
-      `</p><form class="ans" data-form="factored" autocomplete="off">`,
-      `<input id="ans" type="text" aria-label="Factored form" autocapitalize="off"`,
-      ` autocorrect="off" spellcheck="false"><button type="submit" class="btn`,
-      ` primary">Check</button></form><p class="hint">Write it like `,
-      `<code>(x + 2)(x - 5)</code>.</p>`,
+
+  html += '<div class="work">';
+  if (guided) {
+    html += [
+      `<p class="prompt">Find two numbers that multiply to <b>${formatNumber(product)}</b> and add to`,
+      ` <b>${formatNumber(sum)}</b>. List pairs that multiply to ${formatNumber(product)}, then multiply each`,
+      ` pair out to test it.</p>`,
     ].join('');
+    if (factoring.pairs.length) html += pairsTableHtml(factoring.pairs);
+    // At most one pair is being tested at a time.
+    const pairBeingTested = factoring.pairs.filter((pair) => !pair.judged)[0];
+    if (pairBeingTested && !pairBeingTested.expanded) html += expandPairFormHtml(pairBeingTested);
+    else if (pairBeingTested) html += judgePairHtml(pairBeingTested, original);
+    else if (!factoring.found) html += pairEntryFormHtml();
   }
-  let more = '';
-  if (problem.level === 1 && !factoring.found && factoring.miss >= 3)
-    more = '<button type="button" class="btn quiet" data-act="showpair">Show me the pair</button>';
-  if ((problem.level === 2 || factoring.found) && factoring.finalMiss >= 2)
-    more = '<button type="button" class="btn quiet" data-act="showfactored">Show me</button>';
-  h +=
-    msgHtml(more) +
-    triedHtml(factoring.tried) +
-    (problem.lastWrong ? graphView(problem.lastWrong) : '');
-  return `${h}</div></section>`;
+  if (canAnswer) html += factoredFormHtml(factoring.found);
+
+  let showMe = '';
+  if (guided && !factoring.found && factoring.miss >= 3) {
+    showMe =
+      '<button type="button" class="btn quiet" data-act="showpair">Show me the pair</button>';
+  }
+  if (canAnswer && factoring.finalMiss >= 2) showMe = showMeButton('showfactored');
+  html += [
+    messageHtml(showMe),
+    triedHtml(factoring.tried),
+    problem.lastWrong ? graphView(problem.lastWrong) : '',
+  ].join('');
+  return `${html}</div></section>`;
 }
 
 // ======================================================================
 // SPOKEN LABELS, PREDICTION QUESTIONS, AND SPECIAL-CASE NOTES
 // ======================================================================
-function sayNum(n) {
-  return (n < 0 ? 'minus ' : 'plus ') + sayAbs(n);
+function spokenSignedNumber(number) {
+  return (number < 0 ? 'minus ' : 'plus ') + spokenMagnitude(number);
 }
-function sayFactors() {
-  return `the quantity x ${sayNum(problem.a)}, times the quantity x ${sayNum(problem.b)}`;
+
+function spokenFactors() {
+  return `the quantity x ${spokenSignedNumber(problem.a)}, times the quantity x ${spokenSignedNumber(problem.b)}`;
 }
-function sayPoly(c) {
-  let out = '';
-  for (let p = 2; p >= 0; p--) {
-    if (c[p] === 0) continue;
-    const m = Math.abs(c[p]),
-      body = p === 0 ? sayAbs(m) : (m === 1 ? '' : `${sayAbs(m)} `) + (p === 2 ? 'x squared' : 'x');
-    out += out ? (c[p] < 0 ? ' minus ' : ' plus ') + body : (c[p] < 0 ? 'minus ' : '') + body;
+
+function spokenPolynomial(coefs) {
+  let text = '';
+  for (let power = 2; power >= 0; power--) {
+    if (coefs[power] === 0) continue;
+    const magnitude = Math.abs(coefs[power]);
+    const body =
+      power === 0
+        ? spokenMagnitude(magnitude)
+        : (magnitude === 1 ? '' : `${spokenMagnitude(magnitude)} `) +
+          (power === 2 ? 'x squared' : 'x');
+    text += text
+      ? (coefs[power] < 0 ? ' minus ' : ' plus ') + body
+      : (coefs[power] < 0 ? 'minus ' : '') + body;
   }
-  return out || '0';
+  return text || '0';
 }
-function sgn(n) {
-  return (n < 0 ? '− ' : '+ ') + fmtAbs(n);
+
+// A number with a spaced sign, as in (x − 3): "− 3" or "+ 3".
+function signedNumber(number) {
+  return (number < 0 ? '− ' : '+ ') + formatMagnitude(number);
 }
-function signWord(n) {
-  return n < 0 ? 'negative' : 'positive';
+
+function signWord(number) {
+  return number < 0 ? 'negative' : 'positive';
 }
-function rootsLabel(arr) {
-  const u = arr.slice().sort((x, y) => {
-    return x - y;
-  });
-  if (u[0] === u[1]) return `x = ${fmtn(u[0])} only`;
-  return `x = ${fmtn(u[0])} and x = ${fmtn(u[1])}`;
+
+function rootsLabel(roots) {
+  const sorted = roots.slice().sort((x, y) => x - y);
+  if (sorted[0] === sorted[1]) return `x = ${formatNumber(sorted[0])} only`;
+  return `x = ${formatNumber(sorted[0])} and x = ${formatNumber(sorted[1])}`;
 }
+
 function shuffle(list) {
   for (let i = list.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1)),
-      t = list[i];
-    list[i] = list[j];
-    list[j] = t;
+    const swapIndex = Math.floor(Math.random() * (i + 1));
+    const held = list[i];
+    list[i] = list[swapIndex];
+    list[swapIndex] = held;
   }
   return list;
 }
-function makeOptions() {
-  const a = problem.a,
-    b = problem.b,
-    s = nz(a + b),
-    p = nz(a * b);
-  const right = rootsLabel([-a, -b]),
-    seen = {},
-    xs = [{ label: right, ok: true }];
+
+function makeAxisChoices() {
+  const a = problem.a;
+  const b = problem.b;
+  const sum = exact(a + b);
+  const product = exact(a * b);
+  const right = rootsLabel([-a, -b]);
+  const seen = {};
+  const xChoices = [{ label: right, ok: true }];
   seen[right] = 1;
   [
     [a, b],
-    [p, p],
-    [s, s],
-    [-p, -p],
-    [-s, -s],
-    [p + 1, p + 1],
-  ].forEach((c) => {
-    const k = rootsLabel(c);
-    if (!seen[k] && xs.length < 3) {
-      seen[k] = 1;
-      xs.push({ label: k, ok: false, vals: c });
+    [product, product],
+    [sum, sum],
+    [-product, -product],
+    [-sum, -sum],
+    [product + 1, product + 1],
+  ].forEach((candidate) => {
+    const label = rootsLabel(candidate);
+    if (!seen[label] && xChoices.length < 3) {
+      seen[label] = 1;
+      xChoices.push({ label, ok: false, vals: candidate });
     }
   });
-  const ys = [{ label: `y = ${fmtn(p)}`, ok: true }],
-    seenY = {};
-  seenY[p] = 1;
-  [s, -p, a, b, -s, p + 1].forEach((c) => {
-    if (!seenY[c] && ys.length < 3) {
-      seenY[c] = 1;
-      ys.push({ label: `y = ${fmtn(c)}`, ok: false, val: c });
+  const yChoices = [{ label: `y = ${formatNumber(product)}`, ok: true }];
+  const seenY = {};
+  seenY[product] = 1;
+  [sum, -product, a, b, -sum, product + 1].forEach((candidate) => {
+    if (!seenY[candidate] && yChoices.length < 3) {
+      seenY[candidate] = 1;
+      yChoices.push({ label: `y = ${formatNumber(candidate)}`, ok: false, val: candidate });
     }
   });
-  problem.optsX = shuffle(xs);
-  problem.optsY = shuffle(ys);
+  problem.optsX = shuffle(xChoices);
+  problem.optsY = shuffle(yChoices);
 }
-function optBtns(q, list) {
+
+function choiceButtonsHtml(question, list) {
   return [
     `<div class="opts" role="group" aria-label="Your prediction">`,
     list
-      .map((o, i) => {
-        return [
-          `<button type="button" class="btn opt" data-act="pred" data-q="${q}"`,
-          ` data-v="${o.v != null ? o.v : i}"${o.tried ? ' disabled' : ''}>${o.label}</button>`,
-        ].join('');
-      })
+      .map((choice, i) =>
+        [
+          `<button type="button" class="btn opt" data-act="pred" data-q="${question}"`,
+          ` data-v="${choice.v != null ? choice.v : i}"${choice.tried ? ' disabled' : ''}>${choice.label}</button>`,
+        ].join(''),
+      )
       .join(''),
     `</div>`,
   ].join('');
 }
-function predHtml(q) {
-  if (q === 'L')
+
+function predictionHtml(question) {
+  if (question === 'L')
     return [
       `<p class="q"><b>Before you multiply:</b> will `,
       session.method === 'foil' ? 'the Last term' : 'this product',
       ` be positive or negative?</p>`,
-      optBtns('L', [
+      choiceButtonsHtml('L', [
         { v: 'pos', label: 'Positive' },
         { v: 'neg', label: 'Negative' },
       ]),
     ].join('');
-  if (q === 'X')
+  if (question === 'X')
     return [
       `<p class="q"><b>Before you simplify:</b> will the x term be positive, negative, or`,
       ` zero?</p>`,
-      optBtns('X', [
+      choiceButtonsHtml('X', [
         { v: 'pos', label: 'Positive' },
         { v: 'neg', label: 'Negative' },
         { v: 'zero', label: 'Zero' },
       ]),
     ].join('');
-  const isX = q === 'gx';
+  const aboutXAxis = question === 'gx';
   return [
-    `${msgHtml()}<p class="q"><b>Before you see the graph:</b> where will the curve cross`,
-    ` the ${isX ? 'x' : 'y'}-axis?</p>`,
-    optBtns(q, isX ? problem.optsX : problem.optsY),
+    `${messageHtml()}<p class="q"><b>Before you see the graph:</b> where will the curve cross`,
+    ` the ${aboutXAxis ? 'x' : 'y'}-axis?</p>`,
+    choiceButtonsHtml(question, aboutXAxis ? problem.optsX : problem.optsY),
     `<p class="skip"><button type="button" class="btn quiet" data-act="pred"`,
     ` data-q="skip">Skip to the graph</button></p>`,
   ].join('');
 }
-function predict(q, v) {
-  let a = problem.a,
-    b = problem.b,
-    s = nz(a + b),
-    p = nz(a * b),
-    ok,
-    right;
-  if (q === 'skip') {
+
+// A prediction question was answered. question is 'L' or 'X' (the sign of a
+// term), 'gx' or 'gy' (where the curve crosses an axis), or 'skip'.
+function answerPrediction(question, answer) {
+  if (question === 'skip') {
     problem.pred.gx = problem.pred.gy = 'done';
     problem.msg = null;
-    return;
-  }
-  if (q === 'L') {
-    right = p > 0 ? 'pos' : 'neg';
-    ok = v === right;
-    problem.pred.L = 'done';
-    problem.msg = {
-      kind: ok ? 'good' : 'bad',
-      text: [
-        `${ok ? 'Yes. ' : 'Not quite. '}A ${signWord(a)} times a ${signWord(b)} is`,
-        ` ${signWord(p)}. Now multiply.`,
-      ].join(''),
-    };
-    return;
-  }
-  if (q === 'X') {
-    right = s > 0 ? 'pos' : s < 0 ? 'neg' : 'zero';
-    ok = v === right;
-    problem.pred.X = 'done';
-    problem.msg = {
-      kind: ok ? 'good' : 'bad',
-      text: ok
-        ? 'Good prediction. Now find the two terms that combine.'
-        : [
-            `Not quite: the x term will be ${s === 0 ? 'zero' : signWord(s)}. Watch for why as`,
-            ` you combine.`,
-          ].join(''),
-    };
-    return;
-  }
-  const list = q === 'gx' ? problem.optsX : problem.optsY;
-  const o = list[+v];
-  if (!o) return;
-  ok = !!o.ok;
-  if (!ok && q === 'gx') {
-    const bad = o.vals.filter((x) => {
-        return x !== -a && x !== -b;
-      })[0],
-      u = nz(bad + a),
-      w = nz(bad + b);
-    o.tried = true;
-    if (bad === undefined) {
-      problem.msg = {
-        kind: 'bad',
-        text: [
-          `Not quite. x = ${fmtn(o.vals[0])} does make it 0, but so does another value of x.`,
-          ` Find both and try again.`,
-        ].join(''),
-      };
-      return;
-    }
-    problem.msg = {
-      kind: 'bad',
-      text: [
-        `Not quite. Try x = ${fmtn(bad)}: (${fmtn(bad)} ${sgn(a)})(${fmtn(bad)} ${sgn(b)}) =`,
-        ` (${fmtn(u)})(${fmtn(w)}) = ${fmtn(nz(u * w))}, which is not 0. The curve crosses`,
-        ` the x-axis only where y = 0. Try again.`,
-      ].join(''),
-    };
-    return;
-  }
-  if (!ok) {
-    o.tried = true;
-    const plug = [
-      `0²`,
-      s ? ` ${s < 0 ? '− ' : '+ '}${Math.abs(s) === 1 ? '' : `${fmtAbs(s)} · `}0` : '',
-      ` ${sgn(p)}`,
-    ].join('');
-    problem.msg = {
-      kind: 'bad',
-      text: [
-        `Not quite. On the y-axis, x = 0. Putting x = 0 into ${poly([p, s, 1])} gives`,
-        ` ${plug}, which is not ${fmtn(o.val)}. Work it out and try again.`,
-      ].join(''),
-    };
-    return;
-  }
-  if (q === 'gx') {
-    problem.pred.gx = 'done';
-    problem.msg = {
-      kind: ok ? 'good' : 'bad',
-      text: [
-        `${ok ? 'Yes. ' : 'Not quite. '}The curve crosses the x-axis where y = 0. That`,
-        ` happens when `,
-        a === b ? `x ${sgn(a)} = 0` : `x ${sgn(a)} = 0 or x ${sgn(b)} = 0`,
-        `, so at ${rootsLabel([-a, -b])}.`,
-      ].join(''),
-    };
-  } else {
-    problem.pred.gy = 'done';
-    problem.msg = {
-      kind: ok ? 'good' : 'bad',
-      text: [
-        `${ok ? 'Yes. ' : 'Not quite. '}The curve crosses the y-axis where x = 0. Putting x =`,
-        ` 0 into ${poly([p, s, 1])} leaves the last term, ${fmtn(p)}.`,
-      ].join(''),
-    };
-  }
+  } else if (question === 'L' || question === 'X') predictSign(question, answer);
+  else predictCrossing(question, answer);
 }
+
+// Sign questions get one try, followed by the reason.
+function predictSign(question, answer) {
+  const { a, b } = problem;
+  const sum = exact(a + b);
+  const product = exact(a * b);
+  problem.pred[question] = 'done';
+  if (question === 'L') {
+    const right = answer === (product > 0 ? 'pos' : 'neg');
+    const reason = `A ${signWord(a)} times a ${signWord(b)} is ${signWord(product)}.`;
+    problem.msg = {
+      kind: right ? 'good' : 'bad',
+      text: `${right ? 'Yes. ' : 'Not quite. '}${reason} Now multiply.`,
+    };
+    return;
+  }
+  const right = answer === (sum > 0 ? 'pos' : sum < 0 ? 'neg' : 'zero');
+  const actual = sum === 0 ? 'zero' : signWord(sum);
+  problem.msg = {
+    kind: right ? 'good' : 'bad',
+    text: right
+      ? 'Good prediction. Now find the two terms that combine.'
+      : `Not quite: the x term will be ${actual}. Watch for why as you combine.`,
+  };
+}
+
+// Why a wrong choice for the x-axis crossings is wrong: plug one of its
+// values in and show that the result is not zero.
+function wrongXCrossingHint(choice) {
+  const { a, b } = problem;
+  const notARoot = choice.vals.filter((x) => x !== -a && x !== -b)[0];
+  if (notARoot === undefined) {
+    return [
+      `Not quite. x = ${formatNumber(choice.vals[0])} does make it 0, but so does another value of x.`,
+      ` Find both and try again.`,
+    ].join('');
+  }
+  const first = exact(notARoot + a);
+  const second = exact(notARoot + b);
+  const x = formatNumber(notARoot);
+  return [
+    `Not quite. Try x = ${x}: (${x} ${signedNumber(a)})(${x} ${signedNumber(b)}) =`,
+    ` (${formatNumber(first)})(${formatNumber(second)}) = ${formatNumber(exact(first * second))}, which is not 0. The curve`,
+    ` crosses the x-axis only where y = 0. Try again.`,
+  ].join('');
+}
+
+// Why a wrong choice for the y-axis crossing is wrong: show x = 0 plugged in,
+// leaving the last step of arithmetic to the student.
+function wrongYCrossingHint(choice) {
+  const { a, b } = problem;
+  const sum = exact(a + b);
+  const product = exact(a * b);
+  let middleTerm = '';
+  if (sum) {
+    const coefficient = Math.abs(sum) === 1 ? '' : `${formatMagnitude(sum)} · `;
+    middleTerm = ` ${sum < 0 ? '− ' : '+ '}${coefficient}0`;
+  }
+  const pluggedIn = `0²${middleTerm} ${signedNumber(product)}`;
+  return [
+    `Not quite. On the y-axis, x = 0. Putting x = 0 into ${polynomialText([product, sum, 1])} gives`,
+    ` ${pluggedIn}, which is not ${formatNumber(choice.val)}. Work it out and try again.`,
+  ].join('');
+}
+
+// Axis questions can be retried: a wrong choice is crossed out with a hint.
+function predictCrossing(question, choiceIndex) {
+  const { a, b } = problem;
+  const choices = question === 'gx' ? problem.optsX : problem.optsY;
+  const choice = choices[+choiceIndex];
+  if (!choice) return;
+  if (!choice.ok) {
+    choice.tried = true;
+    const hint = question === 'gx' ? wrongXCrossingHint(choice) : wrongYCrossingHint(choice);
+    problem.msg = { kind: 'bad', text: hint };
+    return;
+  }
+  problem.pred[question] = 'done';
+  let explanation;
+  if (question === 'gx') {
+    const when =
+      a === b ? `x ${signedNumber(a)} = 0` : `x ${signedNumber(a)} = 0 or x ${signedNumber(b)} = 0`;
+    explanation = [
+      `The curve crosses the x-axis where y = 0. That happens when ${when},`,
+      ` so at ${rootsLabel([-a, -b])}.`,
+    ].join('');
+  } else {
+    const product = exact(a * b);
+    explanation = [
+      `The curve crosses the y-axis where x = 0. Putting x = 0 into`,
+      ` ${polynomialText([product, exact(a + b), 1])} leaves the last term, ${formatNumber(product)}.`,
+    ].join('');
+  }
+  problem.msg = { kind: 'good', text: `Yes. ${explanation}` };
+}
+
 function noteHtml() {
-  const a = problem.a,
-    b = problem.b;
+  const a = problem.a;
+  const b = problem.b;
   if (a === b)
     return [
       `<p class="note"><b>Notice:</b> both factors are the same, so this is `,
-      `<span class="m">(<i>x</i> ${sgn(a)})²</span>. The x term is twice ${fac(a)}, and the`,
-      ` last term is ${fac(a)} squared. Spotting this pattern is the key to completing the`,
+      `<span class="m">(<i>x</i> ${signedNumber(a)})²</span>. The x term is twice ${asFactor(a)}, and the`,
+      ` last term is ${asFactor(a)} squared. Spotting this pattern is the key to completing the`,
       ` square.</p>`,
     ].join('');
   if (a === -b && session.mode === 'factor')
@@ -1163,48 +1252,48 @@ function noteHtml() {
 // ======================================================================
 // AREA METHOD
 // ======================================================================
-function boxHtml(act, d) {
+function areaModelHtml(activeLetter, step) {
   const picking = problem.phase === 'pick' && problem.pred.X;
-  function th(id, html) {
+  function headerCell(id, html) {
     return [
       `<th scope="${id === 'x2' || id === 'b' ? 'col' : 'row'}"`,
-      d && d.t.indexOf(id) >= 0 ? ' class="hl"' : '',
+      step && step.terms.indexOf(id) >= 0 ? ' class="hl"' : '',
       `>${html}</th>`,
     ].join('');
   }
-  function td(k) {
-    const st = problem.steps[k],
-      dk = def(k),
-      val = st.done ? signed(dk.coef, dk.pow) : '';
+  function productCell(letter) {
+    const stepState = problem.steps[letter];
+    const cellStep = stepInfo(letter);
+    const value = stepState.done ? signedTerm(cellStep.coef, cellStep.pow) : '';
     const like =
-        (problem.phase === 'final' || problem.phase === 'done') && (k === 'O' || k === 'I'),
-      on = problem.picked.indexOf(k) >= 0;
-    const cls =
-      (act === k ? 'on ' : '') +
-      (st.done ? 'filled ' : '') +
+      (problem.phase === 'final' || problem.phase === 'done') && (letter === 'O' || letter === 'I');
+    const picked = problem.picked.indexOf(letter) >= 0;
+    const classes =
+      (activeLetter === letter ? 'on ' : '') +
+      (stepState.done ? 'filled ' : '') +
       (like ? 'like ' : '') +
-      (on ? 'picked' : '');
-    const inner = `<span>${val.replace(/x/g, '<i>x</i>')}</span>`,
-      label = `${dk.l} times ${dk.r}${val ? `, ${val}` : ', empty'}`;
-    const open = `<td data-step="${k}" class="${cls}">`;
+      (picked ? 'picked' : '');
+    const inner = `<span>${italicX(value)}</span>`;
+    const label = `${cellStep.left} times ${cellStep.right}${value ? `, ${value}` : ', empty'}`;
+    const open = `<td data-step="${letter}" class="${classes}">`;
     if (problem.phase === 'foil')
       return [
-        `${open}<button type="button" class="cell" data-act="step" data-k="${k}"`,
-        ` aria-pressed="${act === k}" aria-label="${label}">${inner}</button></td>`,
+        `${open}<button type="button" class="cell" data-act="step" data-k="${letter}"`,
+        ` aria-pressed="${activeLetter === letter}" aria-label="${label}">${inner}</button></td>`,
       ].join('');
     if (picking)
       return [
-        `${open}<button type="button" class="cell" data-act="pick" data-k="${k}"`,
-        ` aria-pressed="${on}" aria-label="${label}">${inner}</button></td>`,
+        `${open}<button type="button" class="cell" data-act="pick" data-k="${letter}"`,
+        ` aria-pressed="${picked}" aria-label="${label}">${inner}</button></td>`,
       ].join('');
     return `${open + inner}</td>`;
   }
   return [
     `<table class="box"><caption class="sr-only">Box model: each cell is the row label`,
     ` times the column label</caption><tr><td class="corner" aria-hidden="true">×`,
-    `</td>${th('x2', '<i>x</i>')}${th('b', sgn(problem.b))}</tr>`,
-    `<tr>${th('x1', '<i>x</i>')}${td('F')}${td('O')}</tr>`,
-    `<tr>${th('a', sgn(problem.a))}${td('I')}${td('L')}</tr></table>`,
+    `</td>${headerCell('x2', '<i>x</i>')}${headerCell('b', signedNumber(problem.b))}</tr>`,
+    `<tr>${headerCell('x1', '<i>x</i>')}${productCell('F')}${productCell('O')}</tr>`,
+    `<tr>${headerCell('a', signedNumber(problem.a))}${productCell('I')}${productCell('L')}</tr></table>`,
   ].join('');
 }
 
@@ -1212,159 +1301,167 @@ function boxHtml(act, d) {
 // DISTRIBUTE METHOD
 // Stage 'split' fills the two blanks; stage 'pieces' distributes each piece.
 // ======================================================================
-function blk() {
-  return `<span class="cA">(<i>x</i> ${sgn(problem.a)})</span>`;
+function distributedFactorHtml() {
+  return `<span class="cA">(<i>x</i> ${signedNumber(problem.a)})</span>`;
 }
-function distExprHtml() {
-  const on = problem.phase === 'foil';
+
+function distributeExpressionHtml() {
+  const highlight = problem.phase === 'foil';
   return [
     `<div class="expr-wrap" id="wrap"><svg id="arc" aria-hidden="true">`,
     `<path id="arcp"/><path id="arcd" class="dots"/></svg>`,
-    `<div class="expr" role="img" aria-label="${sayFactors()}">(`,
-    `<span class="t${on ? ' cA' : ''}" data-t="blk">`,
-    `<i>x</i> ${sgn(problem.a)}</span>)(<span class="t${on ? ' cB' : ''}" data-t="x2">`,
-    `<i>x</i></span><span class="t${on ? ' cC' : ''}" data-t="b">${sgn(problem.b)}`,
+    `<div class="expr" role="img" aria-label="${spokenFactors()}">(`,
+    `<span class="t${highlight ? ' cA' : ''}" data-t="blk">`,
+    `<i>x</i> ${signedNumber(problem.a)}</span>)(<span class="t${highlight ? ' cB' : ''}" data-t="x2">`,
+    `<i>x</i></span><span class="t${highlight ? ' cC' : ''}" data-t="b">${signedNumber(problem.b)}`,
     `</span>)</div></div>`,
   ].join('');
 }
-function distWorkHtml() {
-  let a = problem.a,
-    b = problem.b,
-    distribute = problem.distribute,
-    h = '<div class="work steps">';
-  const it = function (t) {
-    return t.replace(/x/g, '<i>x</i>');
-  };
-  if (distribute.stage === 'split') {
-    h += [
-      `<p class="prompt">Multiply <span class="m">${blk()}</span> by each term of the other`,
-      ` factor. What goes in the blanks?</p><form class="ans pieces split"`,
-      ` data-form="split" autocomplete="off"><span class="m pjoin">=</span>`,
-      `<div class="ptop m"><input id="d1" class="num inB" type="text" aria-label="First`,
-      ` blank: what multiplies the quantity x ${sayNum(a)}" autocapitalize="off"`,
-      ` autocorrect="off" spellcheck="false">${blk()}</div>`,
-      `<span class="m pjoin">+</span><div class="ptop m">`,
-      `<input id="d2" class="num inC" type="text" aria-label="Second blank: what multiplies`,
-      ` the quantity x ${sayNum(a)}" autocapitalize="off" autocorrect="off"`,
-      ` spellcheck="false">${blk()}</div><div class="pchk wide">`,
-      `<button type="submit" class="btn primary">Check</button></div></form>`,
-      `<p class="hint">Use <code>-</code> for negatives.</p>`,
-      msgHtml(
-        distribute.miss >= 2
-          ? '<button type="button" class="btn quiet" data-act="showsplit">Show me</button>'
-          : '',
-      ),
+
+// Distribute, step 1:  = ☐(x + a) + ☐(x + a)
+function splitStepHtml() {
+  const { a, distribute } = problem;
+  const blank = (id, colour, position) =>
+    [
+      `<input id="${id}" class="num ${colour}" type="text" aria-label="${position} blank: what`,
+      ` multiplies the quantity x ${spokenSignedNumber(a)}" autocapitalize="off" autocorrect="off"`,
+      ` spellcheck="false">`,
     ].join('');
-    return `${h}</div>`;
+  return [
+    `<p class="prompt">Multiply <span class="m">${distributedFactorHtml()}</span> by each term of the other`,
+    ` factor. What goes in the blanks?</p><form class="ans pieces split"`,
+    ` data-form="split" autocomplete="off"><span class="m pjoin">=</span>`,
+    `<div class="ptop m">${blank('d1', 'inB', 'First')}${distributedFactorHtml()}</div>`,
+    `<span class="m pjoin">+</span>`,
+    `<div class="ptop m">${blank('d2', 'inC', 'Second')}${distributedFactorHtml()}</div>`,
+    `<div class="pchk wide"><button type="submit" class="btn primary">Check</button></div>`,
+    `</form><p class="hint">Use <code>-</code> for negatives.</p>`,
+    messageHtml(distribute.miss >= 2 ? showMeButton('showsplit') : ''),
+  ].join('');
+}
+
+// Distribute, step 2. The two pieces are 'p1' = x(x + a) and 'p2' = b(x + a).
+// Each has three parts in the grid: the piece itself, its answer box (or the
+// finished answer), and its Check button.
+
+function pieceIsLocked(piece) {
+  return piece === 'p2' && !problem.distribute.done.p1; // the second waits for the first
+}
+
+function pieceHtml(piece) {
+  const { a, b } = problem;
+  const multiplier =
+    piece === 'p1'
+      ? '<span class="t cB" data-pt="p1m"><i>x</i></span>'
+      : `<span class="t cC" data-pt="p2m">${b < 0 ? '− ' : ''}${formatMagnitude(b)}</span>`;
+  return [
+    `<div class="ptop m">${multiplier}<span class="cA">(</span>`,
+    `<span class="t cA" data-pt="${piece}i1"><i>x</i></span>`,
+    `<span class="t cA" data-pt="${piece}i2">${signedNumber(a)}</span>`,
+    `<span class="cA">)</span></div>`,
+  ].join('');
+}
+
+function pieceAnswerHtml(piece) {
+  const { a, b, distribute } = problem;
+  const first = piece === 'p1';
+  const colour = first ? 'inB' : 'inC';
+  if (distribute.done[piece]) {
+    const answer = first ? polynomialText([0, a, 1]) : polynomialText([exact(a * b), b, 0]);
+    return `<div class="pbot"><span class="pans m ${colour}">${italicX(answer)}</span></div>`;
   }
-  function top(which) {
-    const mult =
-      which === 'p1'
-        ? '<span class="t cB" data-pt="p1m"><i>x</i></span>'
-        : `<span class="t cC" data-pt="p2m">${b < 0 ? '− ' : ''}${fmtAbs(b)}</span>`;
-    return [
-      `<div class="ptop m">${mult}<span class="cA">(</span>`,
-      `<span class="t cA" data-pt="${which}i1"><i>x</i></span>`,
-      `<span class="t cA" data-pt="${which}i2">${sgn(a)}</span>`,
-      `<span class="cA">)</span></div>`,
-    ].join('');
-  }
-  function locked(which) {
-    return which === 'p2' && !distribute.done.p1;
-  }
-  function bottom(which) {
-    const first = which === 'p1',
-      col = first ? 'inB' : 'inC';
-    if (distribute.done[which])
-      return [
-        `<div class="pbot"><span class="pans m ${col}">`,
-        it(first ? poly([0, a, 1]) : poly([nz(a * b), b, 0])),
-        `</span></div>`,
-      ].join('');
-    return [
-      `<div class="pbot"><form class="ans pform" id="${first ? 'pf1' : 'pf2'}"`,
-      ` data-form="piece" data-p="${which}" autocomplete="off">`,
-      `<input id="${first ? 'a1' : 'a2'}" class="${col}"`,
-      ` type="text"${locked(which) ? ' disabled' : ''} aria-label="${first ? 'x' : fmtn(b)}`,
-      ` times (x ${sgn(a)})" autocapitalize="off" autocorrect="off" spellcheck="false">`,
-      `</form></div>`,
-    ].join('');
-  }
-  function check(which) {
-    if (distribute.done[which]) return '<span></span>';
-    return [
-      `<div class="pchk"><button type="submit" form="${which === 'p1' ? 'pf1' : 'pf2'}"`,
-      ` class="btn primary" aria-label="Check ${which === 'p1' ? 'x' : fmtn(b)} times the`,
-      ` quantity x ${sayNum(a)}"${locked(which) ? ' disabled' : ''}>Check</button></div>`,
-    ].join('');
-  }
-  const joinTop = b > 0 ? '+' : '';
-  h += [
+  return [
+    `<div class="pbot"><form class="ans pform" id="${first ? 'pf1' : 'pf2'}"`,
+    ` data-form="piece" data-p="${piece}" autocomplete="off">`,
+    `<input id="${first ? 'a1' : 'a2'}" class="${colour}"`,
+    ` type="text"${pieceIsLocked(piece) ? ' disabled' : ''} aria-label="${first ? 'x' : formatNumber(b)}`,
+    ` times (x ${signedNumber(a)})" autocapitalize="off" autocorrect="off" spellcheck="false">`,
+    `</form></div>`,
+  ].join('');
+}
+
+function pieceCheckHtml(piece) {
+  const { a, b, distribute } = problem;
+  if (distribute.done[piece]) return '<span></span>';
+  const first = piece === 'p1';
+  return [
+    `<div class="pchk"><button type="submit" form="${first ? 'pf1' : 'pf2'}"`,
+    ` class="btn primary" aria-label="Check ${first ? 'x' : formatNumber(b)} times the`,
+    ` quantity x ${spokenSignedNumber(a)}"${pieceIsLocked(piece) ? ' disabled' : ''}>Check</button></div>`,
+  ].join('');
+}
+
+function piecesStepHtml() {
+  const { b, distribute } = problem;
+  const plus = `<span class="m pjoin">${b > 0 ? '+' : ''}</span>`; // a negative b carries its own sign
+  const equals = '<span class="m pjoin">=</span>';
+  const arrow = '<div class="parrow" aria-hidden="true">↓</div>';
+  const empty = '<span></span>';
+  let stuckOn = '';
+  if (!distribute.done.p1 && distribute.pieceMisses.p1 >= 2) stuckOn = 'p1';
+  else if (!distribute.done.p2 && distribute.pieceMisses.p2 >= 2) stuckOn = 'p2';
+  const showMe = stuckOn
+    ? `<button type="button" class="btn quiet" data-act="showpiece" data-p="${stuckOn}">Show me</button>`
+    : '';
+  return [
     `<p class="prompt">Distribute each piece.</p><div class="pieces" id="pieces">`,
     `<svg id="parc" aria-hidden="true"><path id="parcp"/>`,
-    `<path id="parcd" class="dots"/></svg><span class="m pjoin">=</span>${top('p1')}`,
-    `<span class="m pjoin">${joinTop}</span>${top('p2')}`,
-    `<span></span><div class="parrow" aria-hidden="true">↓</div>`,
-    `<span></span><div class="parrow" aria-hidden="true">↓</div>`,
-    `<span class="m pjoin">=</span>${bottom('p1')}<span class="m pjoin">${joinTop}`,
-    `</span>${bottom('p2')}<span></span>${check('p1')}`,
-    `<span></span>${check('p2')}</div><p class="hint">`,
+    `<path id="parcd" class="dots"/></svg>`,
+    // A four-column grid: sign column, first piece, sign column, second piece.
+    equals + pieceHtml('p1') + plus + pieceHtml('p2'),
+    empty + arrow + empty + arrow,
+    equals + pieceAnswerHtml('p1') + plus + pieceAnswerHtml('p2'),
+    empty + pieceCheckHtml('p1') + empty + pieceCheckHtml('p2'),
+    `</div><p class="hint">`,
     `<button type="button" class="btn sq small" tabindex="0" data-act="sq"`,
     ` aria-label="Insert squared">x²</button> For x squared, type `,
     `<code>x^2</code> or use the button. Use <code>-</code> for negatives.</p>`,
+    messageHtml(showMe),
+    triedHtml(distribute.tried),
   ].join('');
-  const stuck =
-    !distribute.done.p1 && distribute.pm.p1 >= 2
-      ? 'p1'
-      : !distribute.done.p2 && distribute.pm.p2 >= 2
-        ? 'p2'
-        : '';
-  h +=
-    msgHtml(
-      stuck
-        ? [
-            `<button type="button" class="btn quiet" data-act="showpiece" data-p="${stuck}">Show`,
-            ` me</button>`,
-          ].join('')
-        : '',
-    ) + triedHtml(distribute.tried);
-  return `${h}</div>`;
 }
-function checkSplit(v1, v2) {
-  const distribute = problem.distribute,
-    b = problem.b,
-    norm = function (v) {
-      return String(v).toLowerCase().replace(/\s+/g, '').replace(/[−–—]/g, '-');
-    };
-  const t1 = norm(v1),
-    t2 = norm(v2),
-    isX = function (t) {
-      return t === 'x' || t === '1x' || t === '+x';
-    };
-  if (!t1 || !t2) {
+
+function distributeWorkHtml() {
+  const step = problem.distribute.stage === 'split' ? splitStepHtml() : piecesStepHtml();
+  return `<div class="work steps">${step}</div>`;
+}
+
+function checkSplit(firstTyped, secondTyped) {
+  const distribute = problem.distribute;
+  const b = problem.b;
+  const norm = function (value) {
+    return String(value).toLowerCase().replace(/\s+/g, '').replace(/[−–—]/g, '-');
+  };
+  const first = norm(firstTyped);
+  const second = norm(secondTyped);
+  const isX = function (text) {
+    return text === 'x' || text === '1x' || text === '+x';
+  };
+  if (!first || !second) {
     problem.msg = { kind: 'bad', text: 'Fill in both blanks.' };
     return;
   }
-  if ((isX(t1) && toNum(t2) === b) || (isX(t2) && toNum(t1) === b)) {
+  if ((isX(first) && parseNumber(second) === b) || (isX(second) && parseNumber(first) === b)) {
     distribute.stage = 'pieces';
     distribute.tried = [];
     problem.msg = {
       kind: 'good',
-      text: `Yes. The factor (x ${sgn(problem.a)}) multiplies each of the terms.`,
+      text: `Yes. The factor (x ${signedNumber(problem.a)}) multiplies each of the terms.`,
     };
     return;
   }
   distribute.miss++;
   problem.missed = true;
-  const n = isX(t1) ? toNum(t2) : isX(t2) ? toNum(t1) : null;
+  const number = isX(first) ? parseNumber(second) : isX(second) ? parseNumber(first) : null;
   problem.msg = {
     kind: 'bad',
     text:
-      n !== null && n === -b
+      number !== null && number === -b
         ? 'Close. Keep the sign with the number.'
-        : `Not quite. The other factor is (x ${sgn(b)}). Its two terms go in the blanks.`,
+        : `Not quite. The other factor is (x ${signedNumber(b)}). Its two terms go in the blanks.`,
   };
 }
+
 function completePiece(which) {
   const distribute = problem.distribute;
   distribute.done[which] = true;
@@ -1382,105 +1479,108 @@ function completePiece(which) {
   }
   return false;
 }
+
 function checkPiece(raw, which) {
-  const distribute = problem.distribute,
-    a = problem.a,
-    b = problem.b,
-    first = which === 'p1',
-    p = parse(raw);
+  const distribute = problem.distribute;
+  const a = problem.a;
+  const b = problem.b;
+  const first = which === 'p1';
+  const parsed = parseExpression(raw);
   if (distribute.done[which] || (which === 'p2' && !distribute.done.p1)) return;
-  if (p.err) {
-    problem.msg = { kind: 'bad', text: readErr(p.err) };
+  if (parsed.err) {
+    problem.msg = { kind: 'bad', text: readErrorMessage(parsed.err) };
     return;
   }
-  const want = first ? [0, a, 1] : [nz(a * b), b, 0];
-  if (!p.other && p.c[0] === want[0] && p.c[1] === want[1] && p.c[2] === want[2]) {
+  const want = first ? [0, a, 1] : [exact(a * b), b, 0];
+  if (
+    !parsed.other &&
+    parsed.coefs[0] === want[0] &&
+    parsed.coefs[1] === want[1] &&
+    parsed.coefs[2] === want[2]
+  ) {
     if (!completePiece(which)) problem.msg = { kind: 'good', text: 'Yes. Now the other piece.' };
     return;
   }
-  const key = `${which}:${p.norm}`;
-  if (
-    distribute.tried.some((x) => {
-      return x.norm === key;
-    })
-  ) {
+  const key = `${which}:${parsed.norm}`;
+  if (distribute.tried.some((x) => x.norm === key)) {
     problem.msg = { kind: 'bad', text: 'You already tried that one.' };
     return;
   }
-  distribute.tried.push({ norm: key, show: pretty(raw) });
-  distribute.pm[which]++;
+  distribute.tried.push({ norm: key, show: prettyTyping(raw) });
+  distribute.pieceMisses[which]++;
   problem.missed = true;
-  const m = first ? 'x' : fmtn(b),
-    sizes =
-      !p.other &&
-      Math.abs(p.c[0]) === Math.abs(want[0]) &&
-      Math.abs(p.c[1]) === Math.abs(want[1]) &&
-      Math.abs(p.c[2]) === Math.abs(want[2]);
+  const multiplier = first ? 'x' : formatNumber(b);
+  const sizes =
+    !parsed.other &&
+    Math.abs(parsed.coefs[0]) === Math.abs(want[0]) &&
+    Math.abs(parsed.coefs[1]) === Math.abs(want[1]) &&
+    Math.abs(parsed.coefs[2]) === Math.abs(want[2]);
   problem.msg = {
     kind: 'bad',
     text: sizes
       ? first
-        ? `Right sizes. Check the sign of x · ${fac(a)}.`
-        : `Right sizes. Check the signs: you are multiplying by ${m}.`
+        ? `Right sizes. Check the sign of x · ${asFactor(a)}.`
+        : `Right sizes. Check the signs: you are multiplying by ${multiplier}.`
       : [
-          `Not quite. Multiply ${m} by each term inside the parentheses: ${m} · x, then ${m} ·`,
-          ` ${fac(a)}.`,
+          `Not quite. Multiply ${multiplier} by each term inside the parentheses: ${multiplier} · x, then ${multiplier} ·`,
+          ` ${asFactor(a)}.`,
         ].join(''),
   };
 }
+
 function drawPieceArcs() {
-  const box = document.getElementById('pieces'),
-    path = document.getElementById('parcp'),
-    dots = document.getElementById('parcd');
-  if (!box || !path) return;
-  const distribute = problem.distribute,
-    which =
-      distribute.stage !== 'pieces'
-        ? null
-        : !distribute.done.p1
-          ? 'p1'
-          : !distribute.done.p2
-            ? 'p2'
-            : null;
-  Array.prototype.forEach.call(box.querySelectorAll('[data-pt]'), (el) => {
-    el.classList.remove('ol');
+  const grid = document.getElementById('pieces');
+  const path = document.getElementById('parcp');
+  const dots = document.getElementById('parcd');
+  if (!grid || !path) return;
+  const distribute = problem.distribute;
+  const which =
+    distribute.stage !== 'pieces'
+      ? null
+      : !distribute.done.p1
+        ? 'p1'
+        : !distribute.done.p2
+          ? 'p2'
+          : null;
+  Array.prototype.forEach.call(grid.querySelectorAll('[data-pt]'), (element) => {
+    element.classList.remove('ol');
   });
   if (!which) {
     path.setAttribute('d', '');
     if (dots) dots.setAttribute('d', '');
     return;
   }
-  const r = box.getBoundingClientRect(),
-    get = function (n) {
-      return box.querySelector(`[data-pt="${which}${n}"]`);
-    };
-  let mEl = get('m'),
-    dd = '',
-    pts = [];
-  if (!mEl) return;
-  mEl.classList.add('ol');
-  const m = mEl.getBoundingClientRect(),
-    ax = m.left + m.width / 2 - r.left,
-    y0 = m.top - 1 - r.top;
-  pts.push([ax, y0]);
-  ['i1', 'i2'].forEach((n, i) => {
-    const el = get(n);
-    if (!el) return;
-    el.classList.add('ol');
-    const t = el.getBoundingClientRect(),
-      bx = t.left + t.width / 2 - r.left;
-    dd += [
-      `M${ax.toFixed(1)} ${y0.toFixed(1)} Q${((ax + bx) / 2).toFixed(1)}`,
-      ` ${(y0 - m.height * (0.8 + 0.45 * i)).toFixed(1)} ${bx.toFixed(1)} ${y0.toFixed(1)}`,
+  const gridRect = grid.getBoundingClientRect();
+  const find = function (suffix) {
+    return grid.querySelector(`[data-pt="${which}${suffix}"]`);
+  };
+  const multiplierEl = find('m');
+  let arcs = '';
+  const dotPoints = [];
+  if (!multiplierEl) return;
+  multiplierEl.classList.add('ol');
+  const multiplierRect = multiplierEl.getBoundingClientRect();
+  const fromX = multiplierRect.left + multiplierRect.width / 2 - gridRect.left;
+  const topY = multiplierRect.top - 1 - gridRect.top;
+  dotPoints.push([fromX, topY]);
+  ['i1', 'i2'].forEach((suffix, i) => {
+    const element = find(suffix);
+    if (!element) return;
+    element.classList.add('ol');
+    const termRect = element.getBoundingClientRect();
+    const toX = termRect.left + termRect.width / 2 - gridRect.left;
+    arcs += [
+      `M${fromX.toFixed(1)} ${topY.toFixed(1)} Q${((fromX + toX) / 2).toFixed(1)}`,
+      ` ${(topY - multiplierRect.height * (0.8 + 0.45 * i)).toFixed(1)} ${toX.toFixed(1)} ${topY.toFixed(1)}`,
     ].join('');
-    pts.push([bx, y0]);
+    dotPoints.push([toX, topY]);
   });
-  const cls = which === 'p1' ? 'sB' : 'sC';
-  path.setAttribute('d', dd);
-  path.setAttribute('class', cls);
+  const colourClass = which === 'p1' ? 'sB' : 'sC';
+  path.setAttribute('d', arcs);
+  path.setAttribute('class', colourClass);
   if (dots) {
-    dots.setAttribute('d', dotPath(pts));
-    dots.setAttribute('class', `dots ${cls}`);
+    dots.setAttribute('d', dotPath(dotPoints));
+    dots.setAttribute('class', `dots ${colourClass}`);
   }
 }
 
@@ -1491,7 +1591,7 @@ function drawPieceArcs() {
 function announce() {
   const live = document.getElementById('live');
   if (!live) return;
-  let t = problem.msg
+  let text = problem.msg
     ? problem.msg.text
     : problem.phase === 'pick' && !problem.pred.X
       ? 'All four terms are filled in. First, a prediction.'
@@ -1506,264 +1606,295 @@ function announce() {
                 : '')
           : '';
   live.textContent = '';
-  if (t) {
-    t = t.replace(/(\d+)\/(\d+)/g, '$1 over $2');
+  if (text) {
+    text = text.replace(/(\d+)\/(\d+)/g, '$1 over $2');
     setTimeout(() => {
-      live.textContent = t;
+      live.textContent = text;
     }, 60);
   }
 }
-function render(user) {
-  if (calc) {
-    try {
-      calc.destroy();
-    } catch (err) {}
-    calc = null;
-  }
-  const a = problem.a,
-    b = problem.b,
-    act = problem.active,
-    d = act ? def(act) : null;
-  const M = session.mode === 'foil' && problem.level === 1 ? session.method : 'none',
-    ord = M === 'dist' ? ['F', 'I', 'O', 'L'] : ORDER;
-  function term(id, html) {
-    return [
-      `<span class="t${d && d.t.indexOf(id) >= 0 ? ' hl' : ''}" data-t="${id}">${html}`,
-      `</span>`,
-    ].join('');
-  }
-  function sn(n) {
-    return (n < 0 ? '− ' : '+ ') + fmtAbs(n);
-  }
-  let h;
-  if (session.mode === 'factor') h = statusHtml() + factorHtml();
-  else {
-    h = [
-      `${statusHtml()}<section`,
-      ` class="panel${M === 'dist' ? ' dist' : ''}"${act ? ` data-step="${act}"` : ''}>`,
-      `<h2 class="sr-only">Problem</h2>`,
-    ].join('');
-    if (M === 'dist') h += distExprHtml();
-    else
-      h += [
-        `<div class="expr-wrap${M === 'foil' ? '' : ' flat'}" id="wrap">`,
-        `<svg id="arc" aria-hidden="true"><path id="arcp"/>`,
-        `<path id="arcd" class="dots"/></svg>`,
-        `<div class="expr" role="img"`,
-        ` aria-label="${sayFactors()}">(${term('x1', '<i>x</i>')}${term('a', sn(a))})(`,
-        `${term('x2', '<i>x</i>')}${term('b', sn(b))})</div></div>`,
-      ].join('');
-    if (M === 'box') h += boxHtml(act, d);
-    if (M === 'foil')
-      h += [
-        `<div class="letters" role="group" aria-label="FOIL steps">`,
-        ORDER.map((k) => {
-          const st = problem.steps[k];
-          return [
-            `<button type="button"`,
-            ` class="letter${act === k ? ' active' : ''}${st.done ? ' done' : ''}"`,
-            ` data-step="${k}" data-act="step" data-k="${k}" aria-pressed="${act === k}"`,
-            ` aria-label="${k},`,
-            ` ${NAMES[k]}${st.done ? ', done' : ''}"${problem.phase !== 'foil' ? ' disabled' : ''}`,
-            `><b>${k}</b><span>${NAMES[k]}</span></button>`,
-          ].join('');
-        }).join(''),
-        `</div>`,
-      ].join('');
-    if (problem.phase === 'foil' && M === 'dist') h += distWorkHtml();
-    else if (problem.phase === 'foil') {
-      h += '<div class="work steps">';
-      if (!act) {
-        const any = ORDER.some((k) => {
-          return problem.steps[k].done;
-        });
-        h += [
-          `<p class="prompt">`,
-          M === 'box'
-            ? any
-              ? 'Pick another cell.'
-              : 'Tap a cell in the box, then multiply its row label by its column label.'
-            : any
-              ? 'Pick the next letter.'
-              : 'Choose <b>F</b> to multiply the First terms. <span class="kb">On a keyboard, use the' +
-                ' arrow keys to move between letters and press Enter.</span>',
-          `</p>`,
-        ].join('');
-      } else {
-        const st = problem.steps[act];
-        const q = [
-          M === 'box' ? '' : `<strong>${NAMES[act]}:</strong> `,
-          `<span class="m">${d.l === 'x' ? '<i>x</i>' : d.l} ·`,
-          ` ${d.r === 'x' ? '<i>x</i>' : d.r} =</span>`,
-        ].join('');
-        if (st.done)
-          h += [
-            `<p class="prompt">${q} <span class="m">${signed(d.coef, d.pow)}</span>`,
-            `</p>${msgHtml()}`,
-          ].join('');
-        else if (act === 'L' && !problem.pred.L)
-          h += `<p class="prompt">${q.replace(' =</span>', '</span>')}</p>${predHtml('L')}`;
-        else {
-          h += `<p class="prompt">${q}</p>${inputHtml(`${NAMES[act]} terms multiplied`, act !== 'F')}`;
-          h += msgHtml(
-            st.misses >= 2
-              ? '<button type="button" class="btn quiet" data-act="show">Show me</button>'
-              : '',
-          );
-          h += triedHtml(st.tried);
-        }
-      }
-      h += '</div>';
-    }
-    if (problem.phase === 'four') {
-      h += [
-        `<div class="work"><p class="prompt">Write the product as four separate terms. You'll`,
-        ` combine them in the next step.</p>${inputHtml('All four products')}`,
-        msgHtml(
-          problem.fourMisses >= 2
-            ? '<button type="button" class="btn quiet" data-act="showfour">Show me</button>'
-            : '',
-        ),
-        `${triedHtml(problem.fourTried)}</div>`,
-      ].join('');
-    }
-    h += '</section>';
 
-    if (problem.phase !== 'foil' && problem.phase !== 'four') {
-      h += [
-        `<section class="panel"><h2>`,
-        problem.level === 3 ? 'Your answer' : M === 'box' ? 'Simplify' : 'Your four terms',
-        `</h2><div class="terms${M === 'dist' ? ' plain' : ''}"`,
-        problem.level === 3 || M === 'box' ? ' hidden' : '',
-        ` role="group" aria-label="Your four terms">`,
-        ord
-          .map((k, i) => {
-            const st = problem.steps[k],
-              dk = def(k),
-              v = st.done ? (i === 0 ? signed(dk.coef, dk.pow) : joined(dk.coef, dk.pow)) : '';
-            const cls = `slot${st.done ? ' filled' : ''}`;
-            if (problem.phase === 'pick' && problem.pred.X)
-              return [
-                `<button type="button" class="${cls}`,
-                problem.picked.indexOf(k) >= 0 ? ' picked' : '',
-                `" data-step="${k}" data-act="pick" data-k="${k}"`,
-                ` aria-pressed="${problem.picked.indexOf(k) >= 0}">`,
-                `<small>${k}</small><span class="v">${v}</span></button>`,
-              ].join('');
-            const like =
-              (problem.phase === 'final' || problem.phase === 'done') && (k === 'O' || k === 'I');
-            return [
-              `<div class="${cls}${like ? ' like' : ''}" data-step="${k}">`,
-              `<small>${k}</small><span class="v">${v}</span></div>`,
-            ].join('');
-          })
-          .join(''),
-        `</div>`,
-      ].join('');
-      if (problem.phase === 'pick' && !problem.pred.X) {
-        h += `<div class="work">${predHtml('X')}</div>`;
-      } else if (problem.phase === 'pick') {
-        h += [
-          `<div class="work"><p class="prompt"><b>Simplify.</b> `,
-          M === 'box'
-            ? 'Tap the two cells in the box that can be combined.'
-            : 'Click the two terms that can be combined. <span class="kb">On a keyboard, arrow keys' +
-              ' move between terms and Enter selects.</span>',
-          `</p>${msgHtml()}${triedHtml(problem.pairTried)}</div>`,
-        ].join('');
-      } else if (problem.phase === 'final') {
-        h += [
-          `<div class="work">${problem.finalTried.length ? '' : msgHtml()}`,
-          `<p class="prompt" style="margin-top:0.75rem">`,
-          problem.level === 3
-            ? 'Multiply and simplify. Write the final answer.'
-            : 'Now write the whole simplified expression.',
-          `</p>${inputHtml('Simplified expression')}`,
-        ].join('');
-        if (problem.finalTried.length)
-          h += msgHtml(
-            problem.finalMisses >= 2
-              ? '<button type="button" class="btn quiet" data-act="showfinal">Show me</button>'
-              : '',
-          );
-        h += [
-          triedHtml(problem.finalTried) + (problem.lastWrong ? graphView(problem.lastWrong) : ''),
-          `</div>`,
-        ].join('');
-      } else if (problem.phase === 'done') {
-        h += [
-          `<div class="work"><p class="msg good">`,
-          problem.shownFinal ? 'Here is the simplified form.' : 'Correct.',
-          `</p><p class="result" id="result" tabindex="-1">`,
-          `<span class="rp">(<i>x</i> ${sn(a)})(<i>x</i> ${sn(b)})</span> `,
-          `<span class="rp">= `,
-          poly([nz(a * b), nz(a + b), 1]).replace(/x/g, '<i>x</i>'),
-          `</span></p>${noteHtml()}${levelNoteHtml()}`,
-          problem.pred.gx && problem.pred.gy
-            ? [
-                `${msgHtml() + graphView(null)}<div class="row">`,
-                `<button type="button" class="btn primary" data-act="new">New problem</button></div>`,
-              ].join('')
-            : predHtml(problem.pred.gx ? 'gy' : 'gx'),
-          `</div>`,
-        ].join('');
-      }
-      h += '</section>';
+function showMeButton(action) {
+  return `<button type="button" class="btn quiet" data-act="${action}">Show me</button>`;
+}
+
+// The method in use for this problem. Methods only apply at level 1 of Multiply.
+function activeMethod() {
+  return session.mode === 'foil' && problem.level === 1 ? session.method : 'none';
+}
+
+// The big (x + a)(x + b), with the two terms of the active step highlighted.
+function expressionHtml(method, step) {
+  const term = (id, html) => {
+    const highlighted = step && step.terms.indexOf(id) >= 0;
+    return `<span class="t${highlighted ? ' hl' : ''}" data-t="${id}">${html}</span>`;
+  };
+  return [
+    `<div class="expr-wrap${method === 'foil' ? '' : ' flat'}" id="wrap">`,
+    `<svg id="arc" aria-hidden="true"><path id="arcp"/>`,
+    `<path id="arcd" class="dots"/></svg>`,
+    `<div class="expr" role="img" aria-label="${spokenFactors()}">`,
+    `(${term('x1', '<i>x</i>')}${term('a', signedNumber(problem.a))})`,
+    `(${term('x2', '<i>x</i>')}${term('b', signedNumber(problem.b))})`,
+    `</div></div>`,
+  ].join('');
+}
+
+// The F, O, I, L buttons of the FOIL method.
+function letterButtonsHtml(activeLetter) {
+  const buttons = FOIL_ORDER.map((letter) => {
+    const done = problem.steps[letter].done;
+    const active = activeLetter === letter;
+    return [
+      `<button type="button"`,
+      ` class="letter${active ? ' active' : ''}${done ? ' done' : ''}"`,
+      ` data-step="${letter}" data-act="step" data-k="${letter}" aria-pressed="${active}"`,
+      ` aria-label="${letter}, ${STEP_NAMES[letter]}${done ? ', done' : ''}"`,
+      problem.phase !== 'foil' ? ' disabled' : '',
+      `><b>${letter}</b><span>${STEP_NAMES[letter]}</span></button>`,
+    ].join('');
+  });
+  return `<div class="letters" role="group" aria-label="FOIL steps">${buttons.join('')}</div>`;
+}
+
+// Work area for one product in the FOIL and Area methods: the prompt, then
+// either a sign prediction, the answer box, or the finished product.
+function stepWorkHtml(method, activeLetter, step) {
+  if (!activeLetter) {
+    const anyDone = FOIL_ORDER.some((letter) => problem.steps[letter].done);
+    let prompt;
+    if (method === 'box') {
+      prompt = anyDone
+        ? 'Pick another cell.'
+        : 'Tap a cell in the box, then multiply its row label by its column label.';
+    } else {
+      prompt = anyDone
+        ? 'Pick the next letter.'
+        : 'Choose <b>F</b> to multiply the First terms. <span class="kb">On a keyboard, use the' +
+          ' arrow keys to move between letters and press Enter.</span>';
     }
+    return `<div class="work steps"><p class="prompt">${prompt}</p></div>`;
   }
-  if (problem.phase !== 'done')
-    h +=
+
+  const stepState = problem.steps[activeLetter];
+  const italicIfX = (text) => (text === 'x' ? '<i>x</i>' : text);
+  const question = [
+    method === 'box' ? '' : `<strong>${STEP_NAMES[activeLetter]}:</strong> `,
+    `<span class="m">${italicIfX(step.left)} · ${italicIfX(step.right)} =</span>`,
+  ].join('');
+
+  let body;
+  if (stepState.done) {
+    const product = `<span class="m">${signedTerm(step.coef, step.pow)}</span>`;
+    body = `<p class="prompt">${question} ${product}</p>${messageHtml()}`;
+  } else if (activeLetter === 'L' && !problem.pred.L) {
+    body = `<p class="prompt">${question.replace(' =</span>', '</span>')}</p>${predictionHtml('L')}`;
+  } else {
+    body = [
+      `<p class="prompt">${question}</p>`,
+      inputHtml(`${STEP_NAMES[activeLetter]} terms multiplied`, activeLetter !== 'F'),
+      messageHtml(stepState.misses >= 2 ? showMeButton('show') : ''),
+      triedHtml(stepState.tried),
+    ].join('');
+  }
+  return `<div class="work steps">${body}</div>`;
+}
+
+// Level 2: all four products typed at once.
+function fourTermsWorkHtml() {
+  return [
+    `<div class="work"><p class="prompt">Write the product as four separate terms. You'll`,
+    ` combine them in the next step.</p>${inputHtml('All four products')}`,
+    messageHtml(problem.fourMisses >= 2 ? showMeButton('showfour') : ''),
+    `${triedHtml(problem.fourTried)}</div>`,
+  ].join('');
+}
+
+// The row of four products. They become buttons while the student is
+// choosing the two like terms.
+function termSlotsHtml(method) {
+  const order = method === 'dist' ? ['F', 'I', 'O', 'L'] : FOIL_ORDER;
+  const choosing = problem.phase === 'pick' && problem.pred.X;
+  const combined = problem.phase === 'final' || problem.phase === 'done';
+  const slots = order.map((letter, position) => {
+    const step = stepInfo(letter);
+    const done = problem.steps[letter].done;
+    const format = position === 0 ? signedTerm : joinedTerm;
+    const value = done ? format(step.coef, step.pow) : '';
+    const label = `<small>${letter}</small><span class="v">${value}</span>`;
+    const classes = `slot${done ? ' filled' : ''}`;
+    if (choosing) {
+      const picked = problem.picked.indexOf(letter) >= 0;
+      return [
+        `<button type="button" class="${classes}${picked ? ' picked' : ''}"`,
+        ` data-step="${letter}" data-act="pick" data-k="${letter}"`,
+        ` aria-pressed="${picked}">${label}</button>`,
+      ].join('');
+    }
+    const likeTerm = combined && (letter === 'O' || letter === 'I');
+    return `<div class="${classes}${likeTerm ? ' like' : ''}" data-step="${letter}">${label}</div>`;
+  });
+  return [
+    `<div class="terms${method === 'dist' ? ' plain' : ''}"`,
+    problem.level === 3 || method === 'box' ? ' hidden' : '',
+    ` role="group" aria-label="Your four terms">${slots.join('')}</div>`,
+  ].join('');
+}
+
+function pickWorkHtml(method) {
+  if (!problem.pred.X) return `<div class="work">${predictionHtml('X')}</div>`;
+  const instruction =
+    method === 'box'
+      ? 'Tap the two cells in the box that can be combined.'
+      : 'Click the two terms that can be combined. <span class="kb">On a keyboard, arrow keys' +
+        ' move between terms and Enter selects.</span>';
+  return [
+    `<div class="work"><p class="prompt"><b>Simplify.</b> ${instruction}</p>`,
+    `${messageHtml()}${triedHtml(problem.pairTried)}</div>`,
+  ].join('');
+}
+
+function finalWorkHtml() {
+  const triedBefore = problem.finalTried.length > 0;
+  const instruction =
+    problem.level === 3
+      ? 'Multiply and simplify. Write the final answer.'
+      : 'Now write the whole simplified expression.';
+  return [
+    `<div class="work">${triedBefore ? '' : messageHtml()}`,
+    `<p class="prompt" style="margin-top:0.75rem">${instruction}</p>`,
+    inputHtml('Simplified expression'),
+    triedBefore ? messageHtml(problem.finalMisses >= 2 ? showMeButton('showfinal') : '') : '',
+    triedHtml(problem.finalTried),
+    problem.lastWrong ? graphView(problem.lastWrong) : '',
+    `</div>`,
+  ].join('');
+}
+
+// Second panel of Multiply mode: the four terms, then whichever of
+// "choose like terms", "type the simplified answer" or "finished" applies.
+function simplifyPanelHtml(method) {
+  let heading = 'Your four terms';
+  if (problem.level === 3) heading = 'Your answer';
+  else if (method === 'box') heading = 'Simplify';
+
+  let work = '';
+  if (problem.phase === 'pick') work = pickWorkHtml(method);
+  else if (problem.phase === 'final') work = finalWorkHtml();
+  else if (problem.phase === 'done') {
+    const { a, b } = problem;
+    const expanded = italicX(polynomialText([exact(a * b), exact(a + b), 1]));
+    const result = [
+      `<span class="rp">(<i>x</i> ${signedNumber(a)})(<i>x</i> ${signedNumber(b)})</span> `,
+      `<span class="rp">= ${expanded}</span>`,
+    ].join('');
+    work = doneHtml(result, 'Here is the simplified form.');
+  }
+  return `<section class="panel"><h2>${heading}</h2>${termSlotsHtml(method)}${work}</section>`;
+}
+
+function multiplyHtml() {
+  const method = activeMethod();
+  const activeLetter = problem.active;
+  const step = activeLetter ? stepInfo(activeLetter) : null;
+  const working = problem.phase === 'foil' || problem.phase === 'four';
+
+  let html = [
+    `<section class="panel${method === 'dist' ? ' dist' : ''}"`,
+    activeLetter ? ` data-step="${activeLetter}"` : '',
+    `><h2 class="sr-only">Problem</h2>`,
+  ].join('');
+  html += method === 'dist' ? distributeExpressionHtml() : expressionHtml(method, step);
+  if (method === 'box') html += areaModelHtml(activeLetter, step);
+  if (method === 'foil') html += letterButtonsHtml(activeLetter);
+  if (problem.phase === 'foil') {
+    html += method === 'dist' ? distributeWorkHtml() : stepWorkHtml(method, activeLetter, step);
+  }
+  if (problem.phase === 'four') html += fourTermsWorkHtml();
+  html += '</section>';
+  if (!working) html += simplifyPanelHtml(method);
+  return html;
+}
+
+// Fractions are written as plain text like 3/2 everywhere else. This turns
+// each one into a stacked fraction, and reads "3 over 2" to screen readers.
+// Text inside tags, <svg> and <code> is left alone.
+function stackFractions(html) {
+  const pattern = /(<svg[\s\S]*?<\/svg>)|(<code>[\s\S]*?<\/code>)|(<[^>]*>)|(\d+)\/(\d+)/g;
+  return html.replace(pattern, (all, svg, code, tag, numerator, denominator) => {
+    if (svg || code) return svg || code;
+    if (tag) {
+      return tag.replace(/aria-label="[^"]*"/g, (label) =>
+        label.replace(/(\d+)\/(\d+)/g, '$1 over $2'),
+      );
+    }
+    return [
+      `<span class="fr" role="img" aria-label="${numerator} over ${denominator}">`,
+      `<span aria-hidden="true">${numerator}</span>`,
+      `<span aria-hidden="true">${denominator}</span></span>`,
+    ].join('');
+  });
+}
+
+function destroyDesmos() {
+  if (!desmosCalculator) return;
+  try {
+    desmosCalculator.destroy();
+  } catch (err) {}
+  desmosCalculator = null;
+}
+
+// After a redraw, put the keyboard focus where the student will work next.
+function moveFocus(userAction) {
+  const answerBox =
+    document.getElementById('fs') ||
+    document.getElementById('ans') ||
+    document.getElementById('fm') ||
+    document.getElementById('d1') ||
+    document.getElementById(focusPiece === 'p2' ? 'a2' : 'a1') ||
+    document.getElementById('a1') ||
+    document.getElementById('a2');
+  if (answerBox) {
+    try {
+      answerBox.focus({ preventScroll: true });
+    } catch (err) {
+      answerBox.focus();
+    }
+    return;
+  }
+  if (!userAction) return;
+
+  const root = document.getElementById('app');
+  const choice = root.querySelector('.opt:not([disabled])');
+  let target = null;
+  if (choice && (problem.phase !== 'done' || problem.justPred)) target = choice;
+  else if (problem.phase === 'foil') {
+    const next = FOIL_ORDER.filter((letter) => !problem.steps[letter].done)[0] || 'F';
+    target = root.querySelector(`.letter[data-k="${next}"], .cell[data-k="${next}"]`);
+  } else if (problem.phase === 'pick') {
+    target = root.querySelector(`[data-act="pick"][data-k="${problem.lastPick || 'F'}"]`);
+  } else if (problem.phase === 'done') target = document.getElementById('result');
+  if (target) target.focus();
+}
+
+// Redraw the whole work area from session, options and problem.
+// userAction is true when the redraw follows something the student did.
+function render(userAction) {
+  destroyDesmos();
+  let html = statusHtml() + (session.mode === 'factor' ? factorHtml() : multiplyHtml());
+  if (problem.phase !== 'done') {
+    html +=
       '<p class="skiprow"><button type="button" class="btn quiet small" data-act="new">Skip' +
       ' to a new problem</button></p>';
-  h = h.replace(
-    /(<svg[\s\S]*?<\/svg>)|(<code>[\s\S]*?<\/code>)|(<[^>]*>)|(\d+)\/(\d+)/g,
-    (all, svg, code, tag, n, d) => {
-      if (svg || code) return svg || code;
-      if (tag)
-        return tag.replace(/aria-label="[^"]*"/g, (lab) => {
-          return lab.replace(/(\d+)\/(\d+)/g, '$1 over $2');
-        });
-      return [
-        `<span class="fr" role="img" aria-label="${n} over ${d}">`,
-        `<span aria-hidden="true">${n}</span><span aria-hidden="true">${d}</span></span>`,
-      ].join('');
-    },
-  );
-  document.getElementById('app').innerHTML = h;
-  Array.prototype.forEach.call(document.querySelectorAll('button:not([disabled])'), (b) => {
-    b.tabIndex = 0;
+  }
+  document.getElementById('app').innerHTML = stackFractions(html);
+  // Safari skips buttons when tabbing unless they are marked tabbable.
+  Array.prototype.forEach.call(document.querySelectorAll('button:not([disabled])'), (button) => {
+    button.tabIndex = 0;
   });
   drawArc();
   announce();
-  let inp =
-      document.getElementById('fs') ||
-      document.getElementById('ans') ||
-      document.getElementById('fm') ||
-      document.getElementById('d1') ||
-      document.getElementById(focusPiece === 'p2' ? 'a2' : 'a1') ||
-      document.getElementById('a1') ||
-      document.getElementById('a2'),
-    tgt = inp;
-  if (!tgt && user) {
-    const root = document.getElementById('app'),
-      pq = root.querySelector('.opt:not([disabled])');
-    if (pq && (problem.phase !== 'done' || problem.justPred)) tgt = pq;
-    else if (problem.phase === 'foil') {
-      const nx = ORDER.filter((k) => {
-        return !problem.steps[k].done;
-      })[0];
-      tgt = root.querySelector(`.letter[data-k="${nx || 'F'}"], .cell[data-k="${nx || 'F'}"]`);
-    } else if (problem.phase === 'pick')
-      tgt = root.querySelector(`[data-act="pick"][data-k="${problem.lastPick || 'F'}"]`);
-    else if (problem.phase === 'done') tgt = document.getElementById('result');
-  }
-  if (tgt && tgt === inp) {
-    try {
-      tgt.focus({ preventScroll: true });
-    } catch (err) {
-      tgt.focus();
-    }
-  } else if (tgt) tgt.focus();
+  moveFocus(userAction);
   problem.justPred = false;
   if (problem.phase === 'done') mountDesmos();
 }
@@ -1772,256 +1903,265 @@ function render(user) {
 // GRAPHS
 // graphView() draws the built-in SVG graph; the Desmos embed replaces it when Desmos loads.
 // ======================================================================
-function fmtn(n) {
-  return (n < 0 ? '−' : '') + fmtAbs(n);
+// A number with a minus sign if negative: "−3/2".
+function formatNumber(number) {
+  return (number < 0 ? '−' : '') + formatMagnitude(number);
 }
-function niceStep(r) {
-  const raw = r / 6,
-    p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)),
-    m = raw / p;
-  return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p;
+
+function niceTickStep(range) {
+  const roughStep = range / 6;
+  const magnitude = Math.pow(10, Math.floor(Math.log(roughStep) / Math.LN10));
+  const fraction = roughStep / magnitude;
+  return (fraction < 1.5 ? 1 : fraction < 3.5 ? 2 : fraction < 7.5 ? 5 : 10) * magnitude;
 }
-function asciiEqs() {
-  const a = problem.a,
-    b = problem.b,
-    s = nz(a + b),
-    p = nz(a * b);
-  function av(n) {
-    const f = frac(n);
-    return f.d === 1 ? `${f.n}` : `(${f.n}/${f.d})`;
+
+function equationsAsText() {
+  const a = problem.a;
+  const b = problem.b;
+  const sum = exact(a + b);
+  const product = exact(a * b);
+  function plainNumber(number) {
+    const fraction = toFraction(number);
+    return fraction.denominator === 1
+      ? `${fraction.numerator}`
+      : `(${fraction.numerator}/${fraction.denominator})`;
   }
-  function fa(n) {
-    return `(x${n < 0 ? '-' : '+'}${av(n)})`;
+  function plainFactor(number) {
+    return `(x${number < 0 ? '-' : '+'}${plainNumber(number)})`;
   }
   return [
-    `y=${fa(a)}${fa(b)}\ny=x^2`,
-    s ? `${(s < 0 ? '-' : '+') + (Math.abs(s) === 1 ? '' : av(s))}x` : '',
-    `${p < 0 ? '-' : '+'}${av(p)}`,
+    `y=${plainFactor(a)}${plainFactor(b)}\ny=x^2`,
+    sum ? `${(sum < 0 ? '-' : '+') + (Math.abs(sum) === 1 ? '' : plainNumber(sum))}x` : '',
+    `${product < 0 ? '-' : '+'}${plainNumber(product)}`,
   ].join('');
 }
+
 function pasteHint() {
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
+  const onMac =
+    typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
   if (touch) {
-    const eq = asciiEqs().split('\n');
+    const equations = equationsAsText().split('\n');
     return [
       `Tap the graph to open Desmos, then type these two lines there: `,
-      `<span class="m eq">${eq[0]}</span> and <span class="m eq">${eq[1]}</span>`,
+      `<span class="m eq">${equations[0]}</span> and <span class="m eq">${equations[1]}</span>`,
     ].join('');
   }
   return [
     `Click the graph to copy the equations and open Desmos. In Desmos, click the first`,
-    ` empty line and press the keys <kbd>${mac ? 'command' : 'Ctrl'}</kbd> + `,
+    ` empty line and press the keys <kbd>${onMac ? 'command' : 'Ctrl'}</kbd> + `,
     `<kbd>v</kbd> to paste. Both curves appear.`,
   ].join('');
 }
-function graphView(w) {
-  const a = problem.a,
-    b = problem.b,
-    s = nz(a + b),
-    p = nz(a * b),
-    r1 = -a,
-    r2 = -b;
-  const f = function (x) {
-    return (x + a) * (x + b);
-  };
-  const g = w
-    ? function (x) {
-        return w[2] * x * x + w[1] * x + w[0];
-      }
-    : function (x) {
-        return x * x + s * x + p;
-      };
-  const x0 = Math.min(r1, r2, 0) - 3,
-    x1 = Math.max(r1, r2, 0) + 3;
-  let y0 = Math.min(f(-s / 2), 0),
-    y1 = Math.max(f(x0), f(x1), 0),
-    pad = (y1 - y0) * 0.1;
-  y0 -= pad;
-  y1 += pad;
-  const W = 600,
-    H = 320,
-    M = 10;
-  const X = function (x) {
-      return M + ((x - x0) / (x1 - x0)) * (W - 2 * M);
-    },
-    Y = function (y) {
-      return H - M - ((y - y0) / (y1 - y0)) * (H - 2 * M);
-    };
-  function path(fn) {
-    let d = '';
+
+const GRAPH_WIDTH = 600;
+const GRAPH_HEIGHT = 320;
+const GRAPH_MARGIN = 10;
+
+// The window that shows both x-crossings, the y-axis and the lowest point of
+// the curve, with a little room around them. Used by both graphs.
+function graphBounds() {
+  const { a, b } = problem;
+  const sum = exact(a + b);
+  const curve = (x) => (x + a) * (x + b);
+  const left = Math.min(-a, -b, 0) - 3;
+  const right = Math.max(-a, -b, 0) + 3;
+  const lowest = Math.min(curve(-sum / 2), 0);
+  const highest = Math.max(curve(left), curve(right), 0);
+  const padding = (highest - lowest) * 0.1;
+  return { left, right, bottom: lowest - padding, top: highest + padding };
+}
+
+// The inside of the built-in SVG graph: axes, tick labels, the factored form
+// as a thick band, and a thin line on top. The thin line is the simplified
+// form, or the student's wrong answer when wrongCoefs = [c0, c1, c2] is given.
+function graphSvgContent(wrongCoefs) {
+  const { a, b } = problem;
+  const sum = exact(a + b);
+  const product = exact(a * b);
+  const { left, right, bottom, top } = graphBounds();
+  const toX = (x) =>
+    GRAPH_MARGIN + ((x - left) / (right - left)) * (GRAPH_WIDTH - 2 * GRAPH_MARGIN);
+  const toY = (y) =>
+    GRAPH_HEIGHT -
+    GRAPH_MARGIN -
+    ((y - bottom) / (top - bottom)) * (GRAPH_HEIGHT - 2 * GRAPH_MARGIN);
+
+  const factoredForm = (x) => (x + a) * (x + b);
+  const thinLine = wrongCoefs
+    ? (x) => wrongCoefs[2] * x * x + wrongCoefs[1] * x + wrongCoefs[0]
+    : (x) => x * x + sum * x + product;
+  const curvePath = (curve) => {
+    let path = '';
     for (let i = 0; i <= 120; i++) {
-      const x = x0 + ((x1 - x0) * i) / 120;
-      d += [
-        `${(i ? 'L' : 'M') + X(x).toFixed(1)} `,
-        Math.max(-2000, Math.min(2000, Y(fn(x)))).toFixed(1),
-      ].join('');
+      const x = left + ((right - left) * i) / 120;
+      const y = Math.max(-2000, Math.min(2000, toY(curve(x))));
+      path += `${(i ? 'L' : 'M') + toX(x).toFixed(1)} ${y.toFixed(1)}`;
     }
-    return d;
-  }
-  let o = [
-    `<line class="ax" x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}"/>`,
-    `<line class="ax" y1="0" y2="${H}" x1="${X(0)}" x2="${X(0)}"/>`,
-  ].join('');
-  let sx = niceStep(x1 - x0),
-    sy = niceStep(y1 - y0),
-    k,
-    below = Y(0) + 20 < H;
-  for (k = Math.ceil(x0 / sx) * sx; k <= x1; k += sx) {
-    if (k === 0 || (!w && (k === r1 || k === r2))) continue;
-    o += [
-      `<line class="ax" x1="${X(k)}" x2="${X(k)}" y1="${Y(0) - 4}" y2="${Y(0) + 4}"/>`,
-      `<text text-anchor="middle" x="${X(k)}" y="${Y(0) + (below ? 17 : -9)}">${fmtn(k)}`,
-      `</text>`,
-    ].join('');
-  }
-  const leftOk = X(0) > 40;
-  for (k = Math.ceil(y0 / sy) * sy; k <= y1; k += sy) {
-    if (k === 0 || (!w && Math.abs(k - p) < sy * 0.4)) continue;
-    o += [
-      `<line class="ax" y1="${Y(k)}" y2="${Y(k)}" x1="${X(0) - 4}" x2="${X(0) + 4}"/>`,
-      `<text text-anchor="${leftOk ? 'end' : 'start'}" x="${X(0) + (leftOk ? -8 : 8)}"`,
-      ` y="${Y(k) + 4}">${fmtn(k)}</text>`,
-    ].join('');
-  }
-  o += [
-    `<path class="band" d="${path(f)}"/>`,
-    `<path class="thin${w ? ' wrong' : ''}" d="${path(g)}"/>`,
-  ].join('');
-  if (!w) {
-    (r1 === r2 ? [r1] : [r1, r2]).forEach((r) => {
-      o += [
-        `<circle r="5" cx="${X(r)}" cy="${Y(0)}"/>`,
-        `<text class="pt" text-anchor="middle" x="${X(r)}" y="${Y(0) + (below ? 19 : -11)}">x`,
-        ` = ${fmtn(r)}</text>`,
-      ].join('');
-    });
-    const right = X(0) < W - 90;
-    o += [
-      `<circle r="5" cx="${X(0)}" cy="${Y(p)}"/>`,
-      `<text class="pt" text-anchor="${right ? 'start' : 'end'}"`,
-      ` x="${X(0) + (right ? 10 : -10)}" y="${Y(p) + (p < 0 ? 16 : -8)}">(0, ${fmtn(p)})`,
-      `</text>`,
-    ].join('');
-  }
-  function sn(n) {
-    return (n < 0 ? '− ' : '+ ') + fmtAbs(n);
-  }
-  const it = function (t) {
-    return t.replace(/x/g, '<i>x</i>');
+    return path;
   };
-  return [
-    `<div class="graph"${w ? ' style="margin-top:1rem"' : ''}>`,
-    `<h3>`,
-    w ? 'Your answer next to the original' : 'Two ways to write it, one curve',
-    `</h3><div class="legend"><span><i class="sw-band"></i>`,
-    `<span class="m">y = ${it(`(x ${sn(a)})(x ${sn(b)})`)}</span></span>`,
-    `<span><i class="sw-thin${w ? ' wrong' : ''}"></i>`,
-    `<span class="m">${w ? 'your answer: ' : ''}y = ${it(poly(w || [p, s, 1]))}</span>`,
+
+  const axisX = toX(0);
+  const axisY = toY(0);
+  const labelsBelowAxis = axisY + 20 < GRAPH_HEIGHT;
+  const labelsLeftOfAxis = axisX > 40;
+  let svg = [
+    `<line class="ax" x1="0" x2="${GRAPH_WIDTH}" y1="${axisY}" y2="${axisY}"/>`,
+    `<line class="ax" y1="0" y2="${GRAPH_HEIGHT}" x1="${axisX}" x2="${axisX}"/>`,
+  ].join('');
+
+  // Tick marks. On the finished graph, ticks that would collide with a
+  // labelled crossing point are left out.
+  const xStep = niceTickStep(right - left);
+  for (let tick = Math.ceil(left / xStep) * xStep; tick <= right; tick += xStep) {
+    if (tick === 0 || (!wrongCoefs && (tick === -a || tick === -b))) continue;
+    svg += [
+      `<line class="ax" x1="${toX(tick)}" x2="${toX(tick)}" y1="${axisY - 4}" y2="${axisY + 4}"/>`,
+      `<text text-anchor="middle" x="${toX(tick)}" y="${axisY + (labelsBelowAxis ? 17 : -9)}">`,
+      `${formatNumber(tick)}</text>`,
+    ].join('');
+  }
+  const yStep = niceTickStep(top - bottom);
+  for (let tick = Math.ceil(bottom / yStep) * yStep; tick <= top; tick += yStep) {
+    if (tick === 0 || (!wrongCoefs && Math.abs(tick - product) < yStep * 0.4)) continue;
+    svg += [
+      `<line class="ax" y1="${toY(tick)}" y2="${toY(tick)}" x1="${axisX - 4}" x2="${axisX + 4}"/>`,
+      `<text text-anchor="${labelsLeftOfAxis ? 'end' : 'start'}"`,
+      ` x="${axisX + (labelsLeftOfAxis ? -8 : 8)}" y="${toY(tick) + 4}">${formatNumber(tick)}</text>`,
+    ].join('');
+  }
+
+  svg += [
+    `<path class="band" d="${curvePath(factoredForm)}"/>`,
+    `<path class="thin${wrongCoefs ? ' wrong' : ''}" d="${curvePath(thinLine)}"/>`,
+  ].join('');
+  if (wrongCoefs) return svg;
+
+  // Mark where the curve crosses each axis.
+  const roots = a === b ? [-a] : [-a, -b];
+  roots.forEach((root) => {
+    svg += [
+      `<circle r="5" cx="${toX(root)}" cy="${axisY}"/>`,
+      `<text class="pt" text-anchor="middle" x="${toX(root)}"`,
+      ` y="${axisY + (labelsBelowAxis ? 19 : -11)}">x = ${formatNumber(root)}</text>`,
+    ].join('');
+  });
+  const labelOnRight = axisX < GRAPH_WIDTH - 90;
+  svg += [
+    `<circle r="5" cx="${axisX}" cy="${toY(product)}"/>`,
+    `<text class="pt" text-anchor="${labelOnRight ? 'start' : 'end'}"`,
+    ` x="${axisX + (labelOnRight ? 10 : -10)}" y="${toY(product) + (product < 0 ? 16 : -8)}">`,
+    `(0, ${formatNumber(product)})</text>`,
+  ].join('');
+  return svg;
+}
+
+// The graph section. With wrongCoefs it compares the student's wrong answer
+// with the original. Without, it is the finished graph: a placeholder that
+// the Desmos embed fills in, plus the built-in graph as a fallback.
+function graphView(wrongCoefs) {
+  const { a, b } = problem;
+  const factored = italicX(`(x ${signedNumber(a)})(x ${signedNumber(b)})`);
+  const thinLine = italicX(polynomialText(wrongCoefs || [exact(a * b), exact(a + b), 1]));
+  const viewBox = `viewBox="0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}"`;
+  const legend = [
+    `<div class="legend"><span><i class="sw-band"></i>`,
+    `<span class="m">y = ${factored}</span></span>`,
+    `<span><i class="sw-thin${wrongCoefs ? ' wrong' : ''}"></i>`,
+    `<span class="m">${wrongCoefs ? 'your answer: ' : ''}y = ${thinLine}</span>`,
     `</span></div>`,
-    w
-      ? ''
-      : '<p class="pre">The thin line sits exactly on top of the thick band, so both forms' +
-        ' give the same y for every x. The marked points are where the curve crosses the' +
-        ' x-axis and the y-axis. Knowing these is helpful for plotting the curve yourself.' +
-        '</p>',
-    w
-      ? ''
-      : '<div id="dwrap" hidden><div id="dcalc" role="group" aria-label="Interactive Desmos' +
-        ' graph of both forms"></div><p class="cap">This is a live Desmos graph. Drag to move' +
-        ' it, and pinch or scroll to zoom. Open the full calculator to edit the equations or' +
-        ' hear the graph.</p><p class="row"><button type="button" class="btn quiet"' +
-        ' data-act="expand" aria-expanded="false">Open the full calculator</button></p></div>' +
-        '<div id="dfallback">',
-    w
-      ? ''
-      : '<a class="glink" href="https://www.desmos.com/calculator" target="_blank"' +
-        ' rel="noopener" data-act="desmos" title="Click to copy the equations and open' +
-        ' Desmos" aria-label="Graph of the factored form and the simplified form. The two' +
-        ' curves overlap exactly. Activate to copy both equations and open Desmos in a new' +
-        ' tab.">',
-    `<svg viewBox="0 0 ${W} ${H}"`,
-    w
-      ? ' role="img" aria-label="Graph of the original product and your answer. The two' +
-        ' curves do not match."'
-      : ' aria-hidden="true"',
-    `>${o}</svg>${w ? '' : '</a>'}`,
-    w
-      ? '<p>If your answer equalled the original, the red line would sit on the blue band' +
-        ' everywhere. Where it leaves the band, the two give different values.</p></div>'
-      : `<p class="cap">${pasteHint()} <span id="copied"></span></p></div></div>`,
+  ].join('');
+
+  if (wrongCoefs) {
+    return [
+      `<div class="graph" style="margin-top:1rem">`,
+      `<h3>Your answer next to the original</h3>${legend}`,
+      `<svg ${viewBox} role="img" aria-label="Graph of the original product and your answer.`,
+      ` The two curves do not match.">${graphSvgContent(wrongCoefs)}</svg>`,
+      `<p>If your answer equalled the original, the red line would sit on the blue band`,
+      ` everywhere. Where it leaves the band, the two give different values.</p></div>`,
+    ].join('');
+  }
+
+  return [
+    `<div class="graph"><h3>Two ways to write it, one curve</h3>${legend}`,
+    `<p class="pre">The thin line sits exactly on top of the thick band, so both forms`,
+    ` give the same y for every x. The marked points are where the curve crosses the`,
+    ` x-axis and the y-axis. Knowing these is helpful for plotting the curve yourself.</p>`,
+    // Filled in by mountDesmos() when Desmos has loaded.
+    `<div id="dwrap" hidden><div id="dcalc" role="group" aria-label="Interactive Desmos`,
+    ` graph of both forms"></div><p class="cap">This is a live Desmos graph. Drag to move`,
+    ` it, and pinch or scroll to zoom. Open the full calculator to edit the equations or`,
+    ` hear the graph.</p><p class="row"><button type="button" class="btn quiet"`,
+    ` data-act="expand" aria-expanded="false">Open the full calculator</button></p></div>`,
+    // Shown until then, and whenever Desmos cannot load.
+    `<div id="dfallback">`,
+    `<a class="glink" href="https://www.desmos.com/calculator" target="_blank"`,
+    ` rel="noopener" data-act="desmos" title="Click to copy the equations and open`,
+    ` Desmos" aria-label="Graph of the factored form and the simplified form. The two`,
+    ` curves overlap exactly. Activate to copy both equations and open Desmos in a new`,
+    ` tab.">`,
+    `<svg ${viewBox} aria-hidden="true">${graphSvgContent(null)}</svg></a>`,
+    `<p class="cap">${pasteHint()} <span id="copied"></span></p></div></div>`,
   ].join('');
 }
-let calc = null;
+
+let desmosCalculator = null;
 let desmosState = 0;
 let desmosWaiters = [];
 const DESMOS_SRC =
   'https://www.desmos.com/api/v1.13/calculator.js?apiKey=5081d9c63e55412d91a8755cccfc58b1';
-function loadDesmos(cb) {
+function loadDesmos(onReady) {
   if (typeof window === 'undefined') return;
   if (window.Desmos) {
-    if (cb) cb();
+    if (onReady) onReady();
     return;
   }
-  if (cb) desmosWaiters.push(cb);
+  if (onReady) desmosWaiters.push(onReady);
   if (desmosState) return;
   desmosState = 1;
-  const sc = document.createElement('script');
-  sc.src = DESMOS_SRC;
-  sc.async = true;
-  sc.onload = function () {
-    const w = desmosWaiters;
+  const script = document.createElement('script');
+  script.src = DESMOS_SRC;
+  script.async = true;
+  script.onload = function () {
+    const waiting = desmosWaiters;
     desmosWaiters = [];
-    w.forEach((f) => {
-      f();
+    waiting.forEach((callback) => {
+      callback();
     });
   };
-  sc.onerror = function () {
+  script.onerror = function () {
     desmosWaiters = [];
   };
-  document.head.appendChild(sc);
+  document.head.appendChild(script);
 }
-function graphBounds() {
-  const a = problem.a,
-    b = problem.b,
-    s = nz(a + b),
-    r1 = -a,
-    r2 = -b;
-  const f = function (x) {
-    return (x + a) * (x + b);
-  };
-  const x0 = Math.min(r1, r2, 0) - 3,
-    x1 = Math.max(r1, r2, 0) + 3;
-  const y0 = Math.min(f(-s / 2), 0),
-    y1 = Math.max(f(x0), f(x1), 0),
-    pad = (y1 - y0) * 0.1;
-  return { left: x0, right: x1, bottom: y0 - pad, top: y1 + pad };
-}
+
 function desmosLatex() {
-  const a = problem.a,
-    b = problem.b,
-    s = nz(a + b),
-    p = nz(a * b);
-  function sg(n) {
-    return (n < 0 ? '-' : '+') + ltx(n);
+  const a = problem.a;
+  const b = problem.b;
+  const sum = exact(a + b);
+  const product = exact(a * b);
+  function signedLatex(number) {
+    return (number < 0 ? '-' : '+') + latexNumber(number);
   }
   return [
-    `y=\\left(x${sg(a)}\\right)\\left(x${sg(b)}\\right)`,
-    `y=x^{2}${s ? `${(s < 0 ? '-' : '+') + (Math.abs(s) === 1 ? '' : ltx(s))}x` : ''}${sg(p)}`,
+    `y=\\left(x${signedLatex(a)}\\right)\\left(x${signedLatex(b)}\\right)`,
+    `y=x^{2}${sum ? `${(sum < 0 ? '-' : '+') + (Math.abs(sum) === 1 ? '' : latexNumber(sum))}x` : ''}${signedLatex(product)}`,
   ];
 }
+
 function mountDesmos() {
-  const box = document.getElementById('dcalc'),
-    wrap = document.getElementById('dwrap'),
-    fb = document.getElementById('dfallback');
-  if (!box || !wrap || calc) return;
+  const graphBox = document.getElementById('dcalc');
+  const wrap = document.getElementById('dwrap');
+  const fallback = document.getElementById('dfallback');
+  if (!graphBox || !wrap || desmosCalculator) return;
   if (!window.Desmos || !window.Desmos.GraphingCalculator) {
     loadDesmos(mountDesmos);
     return;
   }
   try {
     wrap.hidden = false;
-    calc = window.Desmos.GraphingCalculator(box, {
+    desmosCalculator = window.Desmos.GraphingCalculator(graphBox, {
       expressions: false,
       keypad: false,
       settingsMenu: false,
@@ -2030,46 +2170,46 @@ function mountDesmos() {
       xAxisLabel: 'x',
       yAxisLabel: 'y',
     });
-    const lx = desmosLatex();
-    calc.setExpression({
+    const latex = desmosLatex();
+    desmosCalculator.setExpression({
       id: 'factored',
-      latex: lx[0],
+      latex: latex[0],
       color: '#2d70b3',
       lineWidth: 9,
       lineOpacity: 0.75,
     });
-    calc.setExpression({
+    desmosCalculator.setExpression({
       id: 'expanded',
-      latex: lx[1],
+      latex: latex[1],
       color: '#000000',
       lineWidth: 2,
       lineOpacity: 1,
     });
-    const pts = (
+    const points = (
       problem.a === problem.b
         ? [[-problem.a, 0]]
         : [
             [-problem.a, 0],
             [-problem.b, 0],
           ]
-    ).concat([[0, nz(problem.a * problem.b)]]);
-    pts.forEach((pt, i) => {
-      calc.setExpression({
+    ).concat([[0, exact(problem.a * problem.b)]]);
+    points.forEach((point, i) => {
+      desmosCalculator.setExpression({
         id: `pt${i}`,
         latex: [
-          `\\left(${pt[0] < 0 ? '-' : ''}${ltx(pt[0])},${pt[1] < 0 ? '-' : ''}${ltx(pt[1])}`,
+          `\\left(${point[0] < 0 ? '-' : ''}${latexNumber(point[0])},${point[1] < 0 ? '-' : ''}${latexNumber(point[1])}`,
           `\\right)`,
         ].join(''),
         color: '#000000',
         showLabel: true,
       });
     });
-    calc.setMathBounds(graphBounds());
-    if (fb) fb.hidden = true;
+    desmosCalculator.setMathBounds(graphBounds());
+    if (fallback) fallback.hidden = true;
   } catch (err) {
     wrap.hidden = true;
-    if (fb) fb.hidden = false;
-    calc = null;
+    if (fallback) fallback.hidden = false;
+    desmosCalculator = null;
   }
 }
 
@@ -2077,55 +2217,52 @@ function mountDesmos() {
 // ARCS BETWEEN THE TERMS BEING MULTIPLIED
 // Positions are measured from the live page, so these redraw on resize.
 // ======================================================================
-function dotPath(pts) {
-  return pts
-    .map((q) => {
-      return `M${q[0].toFixed(1)} ${q[1].toFixed(1)} l0.01 0`;
-    })
-    .join(' ');
+function dotPath(points) {
+  return points.map((point) => `M${point[0].toFixed(1)} ${point[1].toFixed(1)} l0.01 0`).join(' ');
 }
+
 function drawArc() {
   drawPieceArcs();
-  const wrap = document.getElementById('wrap'),
-    path = document.getElementById('arcp'),
-    dots = document.getElementById('arcd');
+  const wrap = document.getElementById('wrap');
+  const path = document.getElementById('arcp');
+  const dots = document.getElementById('arcd');
   if (!wrap || !path) return;
-  const setDots = function (dv, stroke) {
+  const setDots = function (pathData, stroke) {
     if (dots) {
-      dots.setAttribute('d', dv);
+      dots.setAttribute('d', pathData);
       dots.style.stroke = stroke || '';
     }
   };
   const meth = problem.level === 1 ? session.method : 'none';
   if (meth === 'dist' && problem.phase === 'foil')
-    Array.prototype.forEach.call(wrap.querySelectorAll('.t'), (el) => {
-      el.classList.remove('ol');
+    Array.prototype.forEach.call(wrap.querySelectorAll('.t'), (element) => {
+      element.classList.remove('ol');
     });
   if (meth === 'dist' && problem.phase === 'foil' && problem.distribute.stage === 'split') {
-    const second = focusBlank === 'd2',
-      fromEl = wrap.querySelector('[data-t="blk"]'),
-      toEl = wrap.querySelector(`[data-t="${second ? 'b' : 'x2'}"]`);
+    const second = focusBlank === 'd2';
+    const fromEl = wrap.querySelector('[data-t="blk"]');
+    const toEl = wrap.querySelector(`[data-t="${second ? 'b' : 'x2'}"]`);
     fromEl.classList.add('ol');
     toEl.classList.add('ol');
-    const wr = wrap.getBoundingClientRect(),
-      from = fromEl.getBoundingClientRect(),
-      to = toEl.getBoundingClientRect();
-    const ax = from.left + from.width / 2 - wr.left,
-      bx = to.left + to.width / 2 - wr.left,
-      y0 = from.top - 1 - wr.top,
-      col = second ? 'var(--o)' : 'var(--f)';
+    const wrapBox = wrap.getBoundingClientRect();
+    const from = fromEl.getBoundingClientRect();
+    const toRect = toEl.getBoundingClientRect();
+    const fromX = from.left + from.width / 2 - wrapBox.left;
+    const toX = toRect.left + toRect.width / 2 - wrapBox.left;
+    const y0 = from.top - 1 - wrapBox.top;
+    const col = second ? 'var(--o)' : 'var(--f)';
     path.style.stroke = col;
     path.setAttribute(
       'd',
       [
-        `M${ax.toFixed(1)} ${y0.toFixed(1)} Q${((ax + bx) / 2).toFixed(1)}`,
-        ` ${(y0 - from.height * 0.75).toFixed(1)} ${bx.toFixed(1)} ${y0.toFixed(1)}`,
+        `M${fromX.toFixed(1)} ${y0.toFixed(1)} Q${((fromX + toX) / 2).toFixed(1)}`,
+        ` ${(y0 - from.height * 0.75).toFixed(1)} ${toX.toFixed(1)} ${y0.toFixed(1)}`,
       ].join(''),
     );
     setDots(
       dotPath([
-        [ax, y0],
-        [bx, y0],
+        [fromX, y0],
+        [toX, y0],
       ]),
       col,
     );
@@ -2137,26 +2274,26 @@ function drawArc() {
     setDots('');
     return;
   }
-  const d = def(problem.active),
-    w = wrap.getBoundingClientRect();
-  const r1 = wrap.querySelector(`[data-t="${d.t[0]}"]`).getBoundingClientRect();
-  const r2 = wrap.querySelector(`[data-t="${d.t[1]}"]`).getBoundingClientRect();
-  const above = d.t[0] === 'x1';
-  const x1 = r1.left + r1.width / 2 - w.left,
-    x2 = r2.left + r2.width / 2 - w.left;
-  const y = (above ? r1.top - 1 : r1.bottom + 1) - w.top,
-    cy = y + (above ? -1 : 1) * r1.height * 0.8;
+  const step = stepInfo(problem.active);
+  const wrapRect = wrap.getBoundingClientRect();
+  const firstRect = wrap.querySelector(`[data-t="${step.terms[0]}"]`).getBoundingClientRect();
+  const secondRect = wrap.querySelector(`[data-t="${step.terms[1]}"]`).getBoundingClientRect();
+  const above = step.terms[0] === 'x1';
+  const firstX = firstRect.left + firstRect.width / 2 - wrapRect.left;
+  const secondX = secondRect.left + secondRect.width / 2 - wrapRect.left;
+  const y = (above ? firstRect.top - 1 : firstRect.bottom + 1) - wrapRect.top;
+  const controlY = y + (above ? -1 : 1) * firstRect.height * 0.8;
   path.setAttribute(
     'd',
     [
-      `M${x1.toFixed(1)} ${y.toFixed(1)} Q${((x1 + x2) / 2).toFixed(1)} ${cy.toFixed(1)}`,
-      ` ${x2.toFixed(1)} ${y.toFixed(1)}`,
+      `M${firstX.toFixed(1)} ${y.toFixed(1)} Q${((firstX + secondX) / 2).toFixed(1)} ${controlY.toFixed(1)}`,
+      ` ${secondX.toFixed(1)} ${y.toFixed(1)}`,
     ].join(''),
   );
   setDots(
     dotPath([
-      [x1, y],
-      [x2, y],
+      [firstX, y],
+      [secondX, y],
     ]),
   );
 }
@@ -2164,322 +2301,388 @@ function drawArc() {
 // ======================================================================
 // EVENT HANDLERS AND STARTUP
 // ======================================================================
-if (typeof document !== 'undefined') {
-  const app = document.getElementById('app');
-  app.addEventListener('click', (e) => {
-    const el = e.target.closest('[data-act]');
-    if (!el) return;
-    const act = el.getAttribute('data-act'),
-      k = el.getAttribute('data-k');
-    if (act === 'sq') {
-      const inp =
-        document.getElementById('ans') ||
-        document.getElementById('fs') ||
-        document.getElementById(focusPiece === 'p2' ? 'a2' : 'a1') ||
-        document.getElementById('a2');
-      if (!inp) return;
-      const s = inp.selectionStart == null ? inp.value.length : inp.selectionStart,
-        en = inp.selectionEnd == null ? s : inp.selectionEnd;
-      const ins = /x$/i.test(inp.value.slice(0, s)) ? '²' : 'x²';
-      const head = tidy(inp.value.slice(0, s) + ins);
-      inp.value = tidy(inp.value.slice(0, s) + ins + inp.value.slice(en));
-      inp.focus();
-      inp.setSelectionRange(
-        Math.min(head.length, inp.value.length),
-        Math.min(head.length, inp.value.length),
-      );
-      return;
-    }
-    if (act === 'desmos') {
-      const done = function (ok) {
-        const text = ok
-          ? 'Copied.'
-          : `Could not copy. Type these into Desmos: ${asciiEqs().replace('\n', '  and  ')}`;
-        const note = document.getElementById('copied'),
-          live = document.getElementById('live');
-        if (note) note.textContent = text;
-        if (live) live.textContent = text;
-      };
-      try {
-        navigator.clipboard.writeText(asciiEqs()).then(
-          () => {
-            done(true);
-          },
-          () => {
-            done(false);
-          },
-        );
-      } catch (err) {
-        done(false);
-      }
-      return;
-    }
-    if (act === 'expand') {
-      const big = el.getAttribute('aria-expanded') !== 'true',
-        box = document.getElementById('dcalc');
-      el.setAttribute('aria-expanded', big ? 'true' : 'false');
-      el.textContent = big ? 'Back to the small graph' : 'Open the full calculator';
-      if (box) {
-        box.style.height = big ? 'min(78vh, 39rem)' : '';
-        box.classList.toggle('big', big);
-      }
-      if (calc) {
-        calc.updateSettings({ expressions: big, keypad: big, settingsMenu: big });
-        if (calc.resize) calc.resize();
-      }
-      return;
-    }
-    if (act === 'method') {
-      session.method = el.getAttribute('data-v');
-      newProblem(true, true);
-      const lv = document.getElementById('live'),
-        mname = { foil: 'FOIL', box: 'Area', dist: 'Distribute' }[session.method];
-      if (lv)
-        setTimeout(() => {
-          lv.textContent = `Method: ${mname}. Same problem.`;
-        }, 120);
-      const mb = document.querySelector('.meth[aria-pressed="true"]');
-      if (mb) mb.focus();
-      return;
-    }
-    if (act === 'showsplit') {
-      problem.missed = true;
-      problem.distribute.stage = 'pieces';
-      problem.distribute.tried = [];
-      problem.msg = {
-        kind: 'info',
-        text: `The factor (x ${sgn(problem.a)}) multiplies each of the terms.`,
-      };
-      render(true);
-      return;
-    }
-    if (act === 'showpiece') {
-      problem.missed = true;
-      if (!completePiece(el.getAttribute('data-p')))
-        problem.msg = { kind: 'info', text: 'Here it is. Now the other piece.' };
-      render(true);
-      return;
-    }
-    if (act === 'judge') {
-      judge(el.getAttribute('data-v'));
-      problem.justPred = true;
-    } else if (act === 'pred') {
-      predict(el.getAttribute('data-q'), el.getAttribute('data-v'));
-      problem.justPred = true;
-    } else if (act === 'step') {
-      problem.active = k;
-      problem.msg = null;
-    } else if (act === 'pick') pick(k);
-    else if (act === 'show') {
-      problem.steps[problem.active].done = true;
-      problem.missed = true;
-      const left = ORDER.filter((x) => {
-        return !problem.steps[x].done;
-      });
-      if (left.length)
-        problem.msg = {
-          kind: 'info',
-          text:
-            session.method === 'box'
-              ? 'Here it is. Pick another cell.'
-              : `Here it is. Next, click ${left[0]}.`,
-        };
-      else {
-        problem.phase = 'pick';
-        problem.active = null;
-        problem.msg = null;
-      }
-    } else if (act === 'showfinal' || act === 'showfactored') {
-      problem.missed = true;
-      problem.shownFinal = true;
-      finish();
-    } else if (act === 'showfour') {
-      problem.missed = true;
-      ORDER.forEach((x) => {
-        problem.steps[x].done = true;
-      });
-      problem.phase = 'final';
-      problem.msg = {
-        kind: 'info',
-        text: 'Here are the four products. Now combine the like terms.',
-      };
-    } else if (act === 'showpair') {
-      problem.missed = true;
-      let hit = problem.factoring.pairs.filter((r) => {
-        return (r.m === problem.a && r.n === problem.b) || (r.m === problem.b && r.n === problem.a);
-      })[0];
-      if (!hit) {
-        hit = { m: problem.a, n: problem.b };
-        problem.factoring.pairs.push(hit);
-      }
-      hit.exp = true;
-      hit.judged = true;
-      hit.match = true;
-      problem.factoring.pairs = problem.factoring.pairs.filter((r) => {
-        return r.judged;
-      });
-      problem.factoring.found = true;
-      problem.msg = { kind: 'info', text: 'Here is the pair that works.' };
-    } else if (act === 'steps') {
-      const gs = session[session.mode];
-      gs.level = 1;
-      gs.clean = 0;
-      gs.rough = 0;
-      newProblem(true);
-      return;
-    } else if (act === 'new') {
-      newProblem(true);
-      return;
-    }
-    render(true);
-  });
-  app.addEventListener('keydown', (e) => {
-    const d =
-      e.key === 'ArrowRight' || e.key === 'ArrowDown'
-        ? 1
-        : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
-          ? -1
-          : 0;
-    const el = e.target.closest ? e.target.closest('.letter, button.slot, .opt') : null;
-    if (!d || !el) return;
-    const items = Array.prototype.slice.call(
-      el.parentNode.querySelectorAll('button:not([disabled])'),
-    );
-    const n = items[(items.indexOf(el) + d + items.length) % items.length];
-    if (n) {
-      e.preventDefault();
-      n.focus();
-    }
-  });
-  const tidyInput = function (e) {
-    const t = e.target;
-    if (['ans', 'fs', 'a1', 'a2'].indexOf(t.id) < 0 || e.isComposing) return;
-    const next = tidy(t.value);
-    if (next === t.value) return;
-    const pos = t.selectionStart == null ? t.value.length : t.selectionStart;
-    const head = tidy(t.value.slice(0, pos));
-    t.value = next;
-    const at = Math.min(head.length, next.length);
-    t.setSelectionRange(at, at);
+// ---- Click actions --------------------------------------------------------
+// Every clickable control in the work area carries data-act="name". Each
+// action below receives the clicked element. The page is redrawn afterwards
+// unless the action returns false (because it redrew already, or changed
+// nothing that needs a redraw).
+
+function announceLater(text) {
+  const liveRegion = document.getElementById('live');
+  if (liveRegion) setTimeout(() => (liveRegion.textContent = text), 120);
+}
+
+// The x² button: type a squared sign into the answer box being used.
+function insertSquared() {
+  const answerBox =
+    document.getElementById('ans') ||
+    document.getElementById('fs') ||
+    document.getElementById(focusPiece === 'p2' ? 'a2' : 'a1') ||
+    document.getElementById('a2');
+  if (!answerBox) return false;
+  const typed = answerBox.value;
+  const start = answerBox.selectionStart == null ? typed.length : answerBox.selectionStart;
+  const end = answerBox.selectionEnd == null ? start : answerBox.selectionEnd;
+  const insertion = /x$/i.test(typed.slice(0, start)) ? '²' : 'x²';
+  const beforeCursor = tidyTyping(typed.slice(0, start) + insertion);
+  answerBox.value = tidyTyping(typed.slice(0, start) + insertion + typed.slice(end));
+  answerBox.focus();
+  const cursor = Math.min(beforeCursor.length, answerBox.value.length);
+  answerBox.setSelectionRange(cursor, cursor);
+  return false;
+}
+
+// The fallback graph is a link to Desmos: copy both equations on the way.
+function copyEquationsForDesmos() {
+  const report = (copied) => {
+    const text = copied
+      ? 'Copied.'
+      : `Could not copy. Type these into Desmos: ${equationsAsText().replace('\n', '  and  ')}`;
+    const note = document.getElementById('copied');
+    const liveRegion = document.getElementById('live');
+    if (note) note.textContent = text;
+    if (liveRegion) liveRegion.textContent = text;
   };
-  app.addEventListener('focusin', (e) => {
-    if (e.target.id === 'd1' || e.target.id === 'd2') {
-      focusBlank = e.target.id;
-      drawArc();
-    }
-    if (e.target.id === 'a1' || e.target.id === 'a2') {
-      focusPiece = e.target.id === 'a1' ? 'p1' : 'p2';
-      drawPieceArcs();
-    }
-  });
-  app.addEventListener('input', tidyInput);
-  app.addEventListener('compositionend', tidyInput);
-  app.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const form = e.target.getAttribute('data-form'),
-      val = function (id) {
-        const x = document.getElementById(id);
-        return x ? x.value : '';
-      };
-    if (form === 'piece') {
-      const which = e.target.getAttribute('data-p'),
-        pid = which === 'p1' ? 'a1' : 'a2',
-        pv = val(pid);
-      checkPiece(pv, which);
-      render(true);
-      const pi = document.getElementById(pid);
-      if (pi && problem.msg && problem.msg.kind === 'bad' && parse(pv).err) pi.value = pv;
-      return;
-    }
-    const hop = function (idA, idB) {
-      const A = document.getElementById(idA),
-        B = document.getElementById(idB);
-      if (!A || !B) return false;
-      if (A.value.trim() && !B.value.trim()) {
-        B.focus();
-        return true;
-      }
-      if (!A.value.trim() && B.value.trim()) {
-        A.focus();
-        return true;
-      }
-      return false;
-    };
-    if (form === 'split') {
-      if (hop('d1', 'd2')) return;
-      checkSplit(val('d1'), val('d2'));
-      render(true);
-      return;
-    }
-    if (form === 'pair') {
-      if (hop('fm', 'fn')) return;
-      checkPair(val('fm'), val('fn'));
-      render(true);
-      return;
-    }
-    if (form === 'expand') {
-      const ev = val('fs');
-      checkExpand(ev);
-      render(true);
-      const ei = document.getElementById('fs');
-      if (ei && problem.msg && problem.msg.kind === 'bad' && parse(ev).err) ei.value = ev;
-      return;
-    }
-    const v = val('ans');
-    if (form === 'factored') {
-      checkFactored(v);
-      render(true);
-      if (problem.msg && /^Write it like/.test(problem.msg.text)) {
-        const fi = document.getElementById('ans');
-        if (fi) fi.value = v;
-      }
-      return;
-    }
-    if (problem.phase === 'foil') checkStep(v);
-    else if (problem.phase === 'four') checkFour(v);
-    else checkFinal(v);
-    const keep = problem.msg && problem.msg.kind === 'bad' && parse(v).err;
+  try {
+    navigator.clipboard.writeText(equationsAsText()).then(
+      () => report(true),
+      () => report(false),
+    );
+  } catch (err) {
+    report(false);
+  }
+  return false;
+}
+
+function toggleFullCalculator(button) {
+  const expand = button.getAttribute('aria-expanded') !== 'true';
+  const graphBox = document.getElementById('dcalc');
+  button.setAttribute('aria-expanded', expand ? 'true' : 'false');
+  button.textContent = expand ? 'Back to the small graph' : 'Open the full calculator';
+  if (graphBox) {
+    graphBox.style.height = expand ? 'min(78vh, 39rem)' : '';
+    graphBox.classList.toggle('big', expand);
+  }
+  if (desmosCalculator) {
+    desmosCalculator.updateSettings({ expressions: expand, keypad: expand, settingsMenu: expand });
+    if (desmosCalculator.resize) desmosCalculator.resize();
+  }
+  return false;
+}
+
+// Switch between FOIL, Area and Distribute, keeping the same problem.
+function changeMethod(button) {
+  session.method = button.getAttribute('data-v');
+  newProblem(true, true);
+  const methodName = { foil: 'FOIL', box: 'Area', dist: 'Distribute' }[session.method];
+  announceLater(`Method: ${methodName}. Same problem.`);
+  const pressed = document.querySelector('.meth[aria-pressed="true"]');
+  if (pressed) pressed.focus();
+  return false;
+}
+
+// "Show me" on one FOIL or Area product.
+function showCurrentStep() {
+  problem.steps[problem.active].done = true;
+  problem.missed = true;
+  const remaining = FOIL_ORDER.filter((letter) => !problem.steps[letter].done);
+  if (remaining.length) {
+    const next = session.method === 'box' ? 'Pick another cell.' : `Next, click ${remaining[0]}.`;
+    problem.msg = { kind: 'info', text: `Here it is. ${next}` };
+  } else {
+    problem.phase = 'pick';
+    problem.active = null;
+    problem.msg = null;
+  }
+}
+
+function showFourTerms() {
+  problem.missed = true;
+  FOIL_ORDER.forEach((letter) => (problem.steps[letter].done = true));
+  problem.phase = 'final';
+  problem.msg = { kind: 'info', text: 'Here are the four products. Now combine the like terms.' };
+}
+
+function showAnswer() {
+  problem.missed = true;
+  problem.shownFinal = true;
+  finish();
+}
+
+function showDistributeBlanks() {
+  problem.missed = true;
+  problem.distribute.stage = 'pieces';
+  problem.distribute.tried = [];
+  problem.msg = {
+    kind: 'info',
+    text: `The factor (x ${signedNumber(problem.a)}) multiplies each of the terms.`,
+  };
+}
+
+function showDistributePiece(button) {
+  problem.missed = true;
+  const allDone = completePiece(button.getAttribute('data-p'));
+  if (!allDone) problem.msg = { kind: 'info', text: 'Here it is. Now the other piece.' };
+}
+
+// "Show me the pair" in Factor mode: reveal the pair that works.
+function showMatchingPair() {
+  const { a, b, factoring } = problem;
+  problem.missed = true;
+  let match = factoring.pairs.filter(
+    (pair) => (pair.first === a && pair.second === b) || (pair.first === b && pair.second === a),
+  )[0];
+  if (!match) {
+    match = { first: a, second: b };
+    factoring.pairs.push(match);
+  }
+  match.expanded = true;
+  match.judged = true;
+  match.match = true;
+  factoring.pairs = factoring.pairs.filter((pair) => pair.judged);
+  factoring.found = true;
+  problem.msg = { kind: 'info', text: 'Here is the pair that works.' };
+}
+
+function bringBackTheSteps() {
+  Object.assign(session[session.mode], { level: 1, clean: 0, rough: 0 });
+  newProblem(true);
+  return false;
+}
+
+const clickActions = {
+  sq: insertSquared,
+  desmos: copyEquationsForDesmos,
+  expand: toggleFullCalculator,
+  method: changeMethod,
+  step(button) {
+    problem.active = button.getAttribute('data-k');
+    problem.msg = null;
+  },
+  pick(button) {
+    pickTerm(button.getAttribute('data-k'));
+  },
+  pred(button) {
+    answerPrediction(button.getAttribute('data-q'), button.getAttribute('data-v'));
+    problem.justPred = true;
+  },
+  judge(button) {
+    judgePair(button.getAttribute('data-v'));
+    problem.justPred = true;
+  },
+  show: showCurrentStep,
+  showfour: showFourTerms,
+  showfinal: showAnswer,
+  showfactored: showAnswer,
+  showsplit: showDistributeBlanks,
+  showpiece: showDistributePiece,
+  showpair: showMatchingPair,
+  steps: bringBackTheSteps,
+  new() {
+    newProblem(true);
+    return false;
+  },
+};
+
+function handleClick(event) {
+  const button = event.target.closest('[data-act]');
+  if (!button) return;
+  const action = clickActions[button.getAttribute('data-act')];
+  const redraw = action ? action(button) !== false : true;
+  if (redraw) render(true);
+}
+
+// ---- Typing and keyboard --------------------------------------------------
+
+// Arrow keys move between the buttons of a group (letters, terms, choices).
+function handleArrowKeys(event) {
+  const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
+  const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
+  const current = event.target.closest ? event.target.closest('.letter, button.slot, .opt') : null;
+  if ((!forward && !backward) || !current) return;
+  const group = Array.prototype.slice.call(
+    current.parentNode.querySelectorAll('button:not([disabled])'),
+  );
+  const offset = forward ? 1 : -1;
+  const neighbour = group[(group.indexOf(current) + offset + group.length) % group.length];
+  if (neighbour) {
+    event.preventDefault();
+    neighbour.focus();
+  }
+}
+
+// As the student types, turn x^2, xx and x*x into x², keeping the cursor in place.
+function tidyAnswerBox(event) {
+  const answerBox = event.target;
+  if (['ans', 'fs', 'a1', 'a2'].indexOf(answerBox.id) < 0 || event.isComposing) return;
+  const typed = answerBox.value;
+  const tidied = tidyTyping(typed);
+  if (tidied === typed) return;
+  const cursor = answerBox.selectionStart == null ? typed.length : answerBox.selectionStart;
+  const beforeCursor = tidyTyping(typed.slice(0, cursor));
+  answerBox.value = tidied;
+  const newCursor = Math.min(beforeCursor.length, tidied.length);
+  answerBox.setSelectionRange(newCursor, newCursor);
+}
+
+// The arcs in the Distribute method follow whichever box is being typed in.
+function handleFocus(event) {
+  const id = event.target.id;
+  if (id === 'd1' || id === 'd2') {
+    focusBlank = id;
+    drawArc();
+  }
+  if (id === 'a1' || id === 'a2') {
+    focusPiece = id === 'a1' ? 'p1' : 'p2';
+    drawPieceArcs();
+  }
+}
+
+// ---- Submitting answers ---------------------------------------------------
+
+function fieldValue(id) {
+  const field = document.getElementById(id);
+  return field ? field.value : '';
+}
+
+// Redrawing clears the answer box. When the text could not be read at all,
+// put it back so the student can fix it instead of retyping it.
+function restoreTypedText(id, typed) {
+  const field = document.getElementById(id);
+  if (field) field.value = typed;
+}
+
+function couldNotBeRead(typed) {
+  return problem.msg && problem.msg.kind === 'bad' && parseExpression(typed).err;
+}
+
+// With two boxes and only one filled in, Enter moves to the empty one.
+function focusEmptyBox(firstId, secondId) {
+  const first = document.getElementById(firstId);
+  const second = document.getElementById(secondId);
+  if (!first || !second) return false;
+  const firstFilled = first.value.trim() !== '';
+  const secondFilled = second.value.trim() !== '';
+  if (firstFilled && !secondFilled) {
+    second.focus();
+    return true;
+  }
+  if (!firstFilled && secondFilled) {
+    first.focus();
+    return true;
+  }
+  return false;
+}
+
+// Forms are told apart by data-form. Anything not listed is the main answer box.
+const formHandlers = {
+  // Distribute, step 1: the two blanks.
+  split() {
+    if (focusEmptyBox('d1', 'd2')) return;
+    checkSplit(fieldValue('d1'), fieldValue('d2'));
     render(true);
-    if (keep) {
-      const inp = document.getElementById('ans');
-      if (inp) inp.value = v;
-    }
-  });
-  const optBtn = document.getElementById('optbtn');
-  const optPanel = document.getElementById('opts');
-  if (optBtn && optPanel)
-    optBtn.addEventListener('click', () => {
-      const open = optBtn.getAttribute('aria-expanded') !== 'true';
-      optBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      optPanel.hidden = !open;
+  },
+  // Distribute, step 2: one of the two pieces.
+  piece(form) {
+    const piece = form.getAttribute('data-p');
+    const boxId = piece === 'p1' ? 'a1' : 'a2';
+    const typed = fieldValue(boxId);
+    checkPiece(typed, piece);
+    render(true);
+    if (couldNotBeRead(typed)) restoreTypedText(boxId, typed);
+  },
+  // Factor: a new pair of numbers.
+  pair() {
+    if (focusEmptyBox('fm', 'fn')) return;
+    checkPair(fieldValue('fm'), fieldValue('fn'));
+    render(true);
+  },
+  // Factor: a pair multiplied out.
+  expand() {
+    const typed = fieldValue('fs');
+    checkExpand(typed);
+    render(true);
+    if (couldNotBeRead(typed)) restoreTypedText('fs', typed);
+  },
+  // Factor: the factored form.
+  factored() {
+    const typed = fieldValue('ans');
+    checkFactored(typed);
+    render(true);
+    if (problem.msg && /^Write it like/.test(problem.msg.text)) restoreTypedText('ans', typed);
+  },
+};
+
+function submitMainAnswer() {
+  const typed = fieldValue('ans');
+  if (problem.phase === 'foil') checkStep(typed);
+  else if (problem.phase === 'four') checkFour(typed);
+  else checkFinal(typed);
+  const keepText = couldNotBeRead(typed);
+  render(true);
+  if (keepText) restoreTypedText('ans', typed);
+}
+
+function handleSubmit(event) {
+  event.preventDefault();
+  const handler = formHandlers[event.target.getAttribute('data-form')];
+  if (handler) handler(event.target);
+  else submitMainAnswer();
+}
+
+// ---- Controls outside the work area ---------------------------------------
+
+function setUpOptionsPanel() {
+  const optionsButton = document.getElementById('optbtn');
+  const optionsPanel = document.getElementById('opts');
+  if (optionsButton && optionsPanel) {
+    optionsButton.addEventListener('click', () => {
+      const open = optionsButton.getAttribute('aria-expanded') !== 'true';
+      optionsButton.setAttribute('aria-expanded', open ? 'true' : 'false');
+      optionsPanel.hidden = !open;
     });
-  [
-    ['o-sq', 'squares'],
-    ['o-fr', 'fractions'],
-  ].forEach((pair) => {
-    const box = document.getElementById(pair[0]);
-    if (box)
-      box.addEventListener('change', () => {
-        options[pair[1]] = !!box.checked;
-        newProblem(false);
-        box.focus();
-        const lv = document.getElementById('live'),
-          what = pair[1] === 'squares' ? 'Perfect squares only' : 'Fractions';
-        if (lv)
-          setTimeout(() => {
-            lv.textContent = `${what + (box.checked ? ' on' : ' off')}. New problem.`;
-          }, 120);
-      });
+  }
+  const checkboxes = [
+    { id: 'o-sq', option: 'squares', name: 'Perfect squares only' },
+    { id: 'o-fr', option: 'fractions', name: 'Fractions' },
+  ];
+  checkboxes.forEach(({ id, option, name }) => {
+    const checkbox = document.getElementById(id);
+    if (!checkbox) return;
+    checkbox.addEventListener('change', () => {
+      options[option] = !!checkbox.checked;
+      newProblem(false);
+      checkbox.focus(); // stay on the checkbox so the other one is easy to reach
+      announceLater(`${name} ${checkbox.checked ? 'on' : 'off'}. New problem.`);
+    });
   });
-  Array.prototype.forEach.call(document.querySelectorAll('.mode'), (btn) => {
-    btn.addEventListener('click', () => {
-      session.mode = btn.getAttribute('data-mode');
-      Array.prototype.forEach.call(document.querySelectorAll('.mode'), (o) => {
-        o.setAttribute('aria-pressed', o === btn ? 'true' : 'false');
+}
+
+function setUpModeButtons() {
+  const modeButtons = Array.prototype.slice.call(document.querySelectorAll('.mode'));
+  modeButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      session.mode = button.getAttribute('data-mode');
+      modeButtons.forEach((other) => {
+        other.setAttribute('aria-pressed', other === button ? 'true' : 'false');
       });
       newProblem(true);
     });
   });
+}
+
+// ---- Startup --------------------------------------------------------------
+
+if (typeof document !== 'undefined') {
+  const workArea = document.getElementById('app');
+  workArea.addEventListener('click', handleClick);
+  workArea.addEventListener('keydown', handleArrowKeys);
+  workArea.addEventListener('focusin', handleFocus);
+  workArea.addEventListener('input', tidyAnswerBox);
+  workArea.addEventListener('compositionend', tidyAnswerBox);
+  workArea.addEventListener('submit', handleSubmit);
+  setUpOptionsPanel();
+  setUpModeButtons();
   window.addEventListener('resize', drawArc);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawArc);
   loadDesmos();

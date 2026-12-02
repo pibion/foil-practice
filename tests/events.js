@@ -8,6 +8,8 @@
 // further: it loads index.html, style.css and app.js into jsdom and works
 // through a problem in each mode and method by clicking buttons, typing into
 // answer boxes and submitting forms, so the event handlers are exercised too.
+// It also covers the Options panel, every "Show me" button, the x² button,
+// arrow-key navigation and "Bring back the steps".
 // jsdom does not lay the page out, so appearance still needs a real browser.
 const { JSDOM, VirtualConsole } = require('jsdom');
 const fs = require('fs'),
@@ -196,6 +198,71 @@ Promise.resolve(
     }
     need(sawFraction, 'no stacked fraction seen with fractions on');
     console.log('ok  Options through real events');
+    // ---- Show me buttons, the x² button, arrow keys, and "Bring back the steps"
+    const E = (code) => w.eval(code);
+    const wrongTwice = (sel, x, y) => {
+      type(sel, x);
+      submit(sel);
+      type(sel, y);
+      submit(sel);
+    };
+    fr.checked = false;
+    fr.dispatchEvent(new w.Event('change', { bubbles: true }));
+    E(
+      'session.foil.level = 1; session.foil.clean = 0; session.foil.rough = 0; session.factor.level = 1; session.factor.clean = 0',
+    );
+    click('[data-act="new"]');
+    click('.meth[data-v="foil"]');
+    $('.letter[data-k="F"]').focus();
+    $('.letter[data-k="F"]').dispatchEvent(
+      new w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+    );
+    need(d.activeElement === $('.letter[data-k="O"]'), 'arrow key did not move to the next letter');
+    click('.letter[data-k="F"]');
+    click('[data-act="sq"]');
+    need($('#ans').value === 'x²', 'x² button gave ' + $('#ans').value);
+    wrongTwice('#ans', 'x', '5');
+    click('[data-act="show"]');
+    need(P().steps.F.done, 'Show me did not finish the step');
+    E('session.foil.level = 2');
+    click('[data-act="new"]');
+    need(P().phase === 'four', 'level 2 not started');
+    wrongTwice('#ans', 'x^2+1', 'x^2+2');
+    click('[data-act="showfour"]');
+    need(P().phase === 'final', 'showfour failed');
+    wrongTwice('#ans', 'x^2+1', 'x^2+2');
+    click('[data-act="showfinal"]');
+    need(P().phase === 'done', 'showfinal failed');
+    click('[data-act="pred"][data-q="skip"]');
+    need($('.graph'), 'skip to graph failed');
+    click('[data-act="steps"]');
+    need(E('session.foil.level') === 1 && P().phase === 'foil', 'Bring back the steps failed');
+    click('.meth[data-v="dist"]');
+    type('#d1', '9');
+    type('#d2', '9');
+    submit('#d1');
+    type('#d1', '8');
+    type('#d2', '8');
+    submit('#d1');
+    click('[data-act="showsplit"]');
+    need(P().distribute.stage === 'pieces', 'showsplit failed');
+    wrongTwice('#a1', 'x^2+99', 'x^2+98');
+    click('[data-act="showpiece"]');
+    need(P().distribute.done.p1, 'showpiece failed');
+    click('.mode[data-mode="factor"]');
+    for (const n of ['997', '998', '999']) {
+      type('#fm', n);
+      type('#fn', '1');
+      submit('#fm');
+    }
+    click('[data-act="showpair"]');
+    need(P().factoring.found, 'showpair failed');
+    wrongTwice('#ans', '(x+97)(x+98)', '(x+98)(x+99)');
+    click('[data-act="showfactored"]');
+    need(P().phase === 'done', 'showfactored failed');
+    click('.mode[data-mode="foil"]');
+    click('.meth[data-v="foil"]');
+    console.log('ok  Show me, x², arrow keys, and level reset through real events');
     if (errors.length) {
       console.log('PAGE ERRORS:\n' + errors.join('\n'));
       process.exit(1);
