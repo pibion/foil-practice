@@ -57,7 +57,7 @@ function fakeElement(id) {
 
 // Elements the page only draws on or measures. Returning null for these makes
 // the page skip arc drawing and the Desmos embed, which need a real browser.
-const NOT_PRESENT = ['ans', 'wrap', 'dcalc', 'dwrap', 'dfallback'];
+const NOT_PRESENT = ['answer', 'expression-wrap', 'desmos-graph', 'desmos-wrap', 'fallback-graph'];
 const elements = {};
 
 globalThis.window = { addEventListener() {} };
@@ -135,7 +135,7 @@ function answerAxisQuestionsAndSeeGraph() {
   expect(problem.phase === 'done', 'problem should be finished');
   render();
   expect(/Before you see the graph/.test(workArea()), 'axis question missing');
-  expect(!/data-act="new"/.test(workArea()), 'New problem shown before the graph');
+  expect(!/data-action="new"/.test(workArea()), 'New problem shown before the graph');
   for (const question of ['gx', 'gy']) {
     const choices = question === 'gx' ? problem.optsX : problem.optsY;
     page.answerPrediction(question, String(choices.findIndex((c) => !c.ok)));
@@ -147,7 +147,7 @@ function answerAxisQuestionsAndSeeGraph() {
     render();
   }
   expect(/class="graph"/.test(workArea()), 'graph missing');
-  expect(/data-act="new"/.test(workArea()), 'New problem button missing');
+  expect(/data-action="new"/.test(workArea()), 'New problem button missing');
 }
 
 function answerSignPredictionIfAsked(question, answer) {
@@ -234,7 +234,7 @@ function playMethod(method, clean) {
   expect(!/class="letter/.test(workArea()), `${method}: FOIL letters should be hidden`);
 
   if (method === 'box') {
-    expect(/class="cell"/.test(workArea()), 'area model cells missing');
+    expect(/class="area-cell"/.test(workArea()), 'area model cells missing');
     for (const cell of ['L', 'F', 'I', 'O']) {
       problem.active = cell;
       problem.msg = null;
@@ -284,7 +284,10 @@ function playMethod(method, clean) {
     const secondPiece = page.polynomialText([page.exact(a * b), b, 0]);
     page.checkPiece(secondPiece, 'p2');
     expect(!problem.distribute.done.p2, 'distribute: second piece should be locked at first');
-    expect(/id="a2"[^>]*disabled/.test(workArea()), 'distribute: second box should be disabled');
+    expect(
+      /id="piece-input-2"[^>]*disabled/.test(workArea()),
+      'distribute: second box should be disabled',
+    );
     for (const [piece, right, wrongSigns] of [
       ['p1', firstPiece, page.polynomialText([0, -a, 1])],
       ['p2', secondPiece, page.polynomialText([page.exact(-a * b), b, 0])],
@@ -294,7 +297,7 @@ function playMethod(method, clean) {
         render();
         page.checkPiece(wrongSigns, piece);
         render();
-        expect(/data-act="showpiece"/.test(workArea()), 'distribute: Show me should appear');
+        expect(/data-action="showpiece"/.test(workArea()), 'distribute: Show me should appear');
       }
       page.checkPiece(right, piece);
       render();
@@ -326,7 +329,7 @@ function playFactor(clean) {
     }
     page.checkPair(String(a), String(b));
     render();
-    expect(/id="fs"/.test(workArea()), 'factor: should ask to multiply the pair out');
+    expect(/id="pair-expansion"/.test(workArea()), 'factor: should ask to multiply the pair out');
     page.checkPair(String(b), String(a)); // same pair again: ignored
     if (!clean) {
       page.checkExpand('x^2+1');
@@ -334,7 +337,7 @@ function playFactor(clean) {
     }
     page.checkExpand(simplified());
     render();
-    expect(/data-act="judge"/.test(workArea()), 'factor: should ask whether it matches');
+    expect(/data-action="judge"/.test(workArea()), 'factor: should ask whether it matches');
     if (!clean) {
       page.judgePair('no'); // wrong: it does match
       render();
@@ -509,7 +512,7 @@ section('Fractions can be typed several ways', () => {
   }
   render();
   expect(/aria-label="[^"]*3 over 2/.test(workArea()), 'fractions should have a spoken form');
-  expect(/class="fr"/.test(workArea()), 'fractions should be drawn stacked');
+  expect(/class="fraction"/.test(workArea()), 'fractions should be drawn stacked');
 });
 
 console.log('all ok');

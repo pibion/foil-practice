@@ -66,24 +66,25 @@ Promise.resolve(
     const fmt = (n) => (n < 0 ? '-' : '+') + Math.abs(n);
     const answerPreds = () => {
       let guard = 0;
-      while ($('.opt[data-act="pred"]') && guard++ < 12) {
-        const q = $('.opt[data-act="pred"]').getAttribute('data-q');
+      while ($('.choice[data-action="pred"]') && guard++ < 12) {
+        const q = $('.choice[data-action="pred"]').getAttribute('data-question');
         const p = P();
-        if (q === 'L') click(`.opt[data-q="L"][data-v="${p.a * p.b > 0 ? 'pos' : 'neg'}"]`);
+        if (q === 'L')
+          click(`.choice[data-question="L"][data-value="${p.a * p.b > 0 ? 'pos' : 'neg'}"]`);
         else if (q === 'X')
           click(
-            `.opt[data-q="X"][data-v="${p.a + p.b > 0 ? 'pos' : p.a + p.b < 0 ? 'neg' : 'zero'}"]`,
+            `.choice[data-question="X"][data-value="${p.a + p.b > 0 ? 'pos' : p.a + p.b < 0 ? 'neg' : 'zero'}"]`,
           );
         else {
           const list = q === 'gx' ? p.optsX : p.optsY;
-          click(`.opt[data-q="${q}"][data-v="${list.findIndex((o) => o.ok)}"]`);
+          click(`.choice[data-question="${q}"][data-value="${list.findIndex((o) => o.ok)}"]`);
         }
       }
     };
     const finishGraph = (label) => {
       answerPreds();
       need($('.graph'), label + ': graph missing');
-      need($('[data-act="new"]'), label + ': New problem missing');
+      need($('[data-action="new"]'), label + ': New problem missing');
     };
     const simplified = () => {
       const p = P();
@@ -91,110 +92,110 @@ Promise.resolve(
     };
 
     // ---- FOIL, level 1
-    need($('.letter[data-k="F"]'), 'letters missing at start');
+    need($('.letter[data-letter="F"]'), 'letters missing at start');
     for (const k of ['F', 'O', 'I', 'L']) {
-      click(`.letter[data-k="${k}"]`);
+      click(`.letter[data-letter="${k}"]`);
       answerPreds();
       const p = P(),
         ans = { F: 'x^2', O: `${p.b}x`, I: `${p.a}x`, L: `${p.a * p.b}` }[k];
-      const el = type('#ans', ans);
+      const el = type('#answer', ans);
       if (k === 'F') need(el.value === 'x²', 'live x^2 conversion failed: ' + el.value);
-      submit('#ans');
+      submit('#answer');
     }
     answerPreds();
-    click('button.slot[data-k="O"]');
-    click('button.slot[data-k="I"]');
-    type('#ans', simplified());
-    submit('#ans');
+    click('button.term-slot[data-letter="O"]');
+    click('button.term-slot[data-letter="I"]');
+    type('#answer', simplified());
+    submit('#answer');
     finishGraph('FOIL');
-    click('[data-act="new"]');
+    click('[data-action="new"]');
     console.log('ok  FOIL through real events');
 
     // ---- Area
-    click('.meth[data-v="box"]');
-    need($('.cell'), 'area cells missing');
+    click('.method-button[data-value="box"]');
+    need($('.area-cell'), 'area cells missing');
     for (const k of ['F', 'O', 'I', 'L']) {
-      click(`.cell[data-k="${k}"]`);
+      click(`.area-cell[data-letter="${k}"]`);
       answerPreds();
       const p = P();
-      type('#ans', { F: 'xx', O: `${p.b}x`, I: `${p.a}x`, L: `${p.a * p.b}` }[k]);
-      submit('#ans');
+      type('#answer', { F: 'xx', O: `${p.b}x`, I: `${p.a}x`, L: `${p.a * p.b}` }[k]);
+      submit('#answer');
     }
     answerPreds();
-    click('.cell[data-act="pick"][data-k="O"]');
-    click('.cell[data-act="pick"][data-k="I"]');
-    type('#ans', simplified());
-    submit('#ans');
+    click('.area-cell[data-action="pick"][data-letter="O"]');
+    click('.area-cell[data-action="pick"][data-letter="I"]');
+    type('#answer', simplified());
+    submit('#answer');
     finishGraph('Area');
-    click('[data-act="new"]');
+    click('[data-action="new"]');
     console.log('ok  Area through real events');
 
     // ---- Distribute
-    click('.meth[data-v="dist"]');
-    need($('#d1') && $('#d2'), 'split blanks missing');
+    click('.method-button[data-value="dist"]');
+    need($('#blank-1') && $('#blank-2'), 'split blanks missing');
     {
       const p = P();
-      type('#d1', 'x');
-      submit('#d1');
-      need($('#d1').value === 'x', 'Enter with one blank filled should keep the entry');
-      type('#d2', String(p.b));
-      submit('#d2');
+      type('#blank-1', 'x');
+      submit('#blank-1');
+      need($('#blank-1').value === 'x', 'Enter with one blank filled should keep the entry');
+      type('#blank-2', String(p.b));
+      submit('#blank-2');
       need(
-        $('#a1') && $('#a2') && $('#a2').disabled,
+        $('#piece-input-1') && $('#piece-input-2') && $('#piece-input-2').disabled,
         'pieces step not shown or second box not locked',
       );
-      type('#a1', `x^2${fmt(p.a)}x`);
-      submit('#a1');
-      need(!$('#a1') && !$('#a2').disabled, 'first piece not accepted');
-      type('#a2', `${p.b}x${fmt(p.a * p.b)}`);
-      submit('#a2');
+      type('#piece-input-1', `x^2${fmt(p.a)}x`);
+      submit('#piece-input-1');
+      need(!$('#piece-input-1') && !$('#piece-input-2').disabled, 'first piece not accepted');
+      type('#piece-input-2', `${p.b}x${fmt(p.a * p.b)}`);
+      submit('#piece-input-2');
     }
     answerPreds();
-    click('button.slot[data-k="O"]');
-    click('button.slot[data-k="I"]');
-    type('#ans', simplified());
-    submit('#ans');
+    click('button.term-slot[data-letter="O"]');
+    click('button.term-slot[data-letter="I"]');
+    type('#answer', simplified());
+    submit('#answer');
     finishGraph('Distribute');
-    click('[data-act="new"]');
+    click('[data-action="new"]');
     console.log('ok  Distribute through real events');
 
     // ---- Factor
-    click('.mode[data-mode="factor"]');
-    need($('#fm'), 'factor pair entry missing');
+    click('.mode-button[data-mode="factor"]');
+    need($('#pair-first'), 'factor pair entry missing');
     {
       const p = P();
-      type('#fm', String(p.a));
-      type('#fn', String(p.b));
-      submit('#fm');
-      type('#fs', simplified());
-      submit('#fs');
-      click('[data-act="judge"][data-v="yes"]');
-      type('#ans', `(x${fmt(p.a)})(x${fmt(p.b)})`);
-      submit('#ans');
+      type('#pair-first', String(p.a));
+      type('#pair-second', String(p.b));
+      submit('#pair-first');
+      type('#pair-expansion', simplified());
+      submit('#pair-expansion');
+      click('[data-action="judge"][data-value="yes"]');
+      type('#answer', `(x${fmt(p.a)})(x${fmt(p.b)})`);
+      submit('#answer');
     }
     finishGraph('Factor');
     console.log('ok  Factor through real events');
 
     // ---- Options
-    click('.mode[data-mode="foil"]');
-    click('#optbtn');
+    click('.mode-button[data-mode="foil"]');
+    click('#options-button');
     need(
-      !$('#opts').hidden && $('#optbtn').getAttribute('aria-expanded') === 'true',
+      !$('#options').hidden && $('#options-button').getAttribute('aria-expanded') === 'true',
       'options panel did not open',
     );
-    const sq = $('#o-sq');
+    const sq = $('#option-squares');
     sq.checked = true;
     sq.dispatchEvent(new w.Event('change', { bubbles: true }));
     need(P().a === P().b, 'squares option not applied');
     sq.checked = false;
     sq.dispatchEvent(new w.Event('change', { bubbles: true }));
-    const fr = $('#o-fr');
+    const fr = $('#option-fractions');
     fr.checked = true;
     fr.dispatchEvent(new w.Event('change', { bubbles: true }));
     let sawFraction = false;
     for (let i = 0; i < 12 && !sawFraction; i++) {
-      click('[data-act="new"]');
-      sawFraction = !!$('.fr');
+      click('[data-action="new"]');
+      sawFraction = !!$('.fraction');
     }
     need(sawFraction, 'no stacked fraction seen with fractions on');
     console.log('ok  Options through real events');
@@ -211,57 +212,60 @@ Promise.resolve(
     E(
       'session.foil.level = 1; session.foil.clean = 0; session.foil.rough = 0; session.factor.level = 1; session.factor.clean = 0',
     );
-    click('[data-act="new"]');
-    click('.meth[data-v="foil"]');
-    $('.letter[data-k="F"]').focus();
-    $('.letter[data-k="F"]').dispatchEvent(
+    click('[data-action="new"]');
+    click('.method-button[data-value="foil"]');
+    $('.letter[data-letter="F"]').focus();
+    $('.letter[data-letter="F"]').dispatchEvent(
       new w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
     );
-    need(d.activeElement === $('.letter[data-k="O"]'), 'arrow key did not move to the next letter');
-    click('.letter[data-k="F"]');
-    click('[data-act="sq"]');
-    need($('#ans').value === 'x²', 'x² button gave ' + $('#ans').value);
-    wrongTwice('#ans', 'x', '5');
-    click('[data-act="show"]');
+    need(
+      d.activeElement === $('.letter[data-letter="O"]'),
+      'arrow key did not move to the next letter',
+    );
+    click('.letter[data-letter="F"]');
+    click('[data-action="sq"]');
+    need($('#answer').value === 'x²', 'x² button gave ' + $('#answer').value);
+    wrongTwice('#answer', 'x', '5');
+    click('[data-action="show"]');
     need(P().steps.F.done, 'Show me did not finish the step');
     E('session.foil.level = 2');
-    click('[data-act="new"]');
+    click('[data-action="new"]');
     need(P().phase === 'four', 'level 2 not started');
-    wrongTwice('#ans', 'x^2+1', 'x^2+2');
-    click('[data-act="showfour"]');
+    wrongTwice('#answer', 'x^2+1', 'x^2+2');
+    click('[data-action="showfour"]');
     need(P().phase === 'final', 'showfour failed');
-    wrongTwice('#ans', 'x^2+1', 'x^2+2');
-    click('[data-act="showfinal"]');
+    wrongTwice('#answer', 'x^2+1', 'x^2+2');
+    click('[data-action="showfinal"]');
     need(P().phase === 'done', 'showfinal failed');
-    click('[data-act="pred"][data-q="skip"]');
+    click('[data-action="pred"][data-question="skip"]');
     need($('.graph'), 'skip to graph failed');
-    click('[data-act="steps"]');
+    click('[data-action="steps"]');
     need(E('session.foil.level') === 1 && P().phase === 'foil', 'Bring back the steps failed');
-    click('.meth[data-v="dist"]');
-    type('#d1', '9');
-    type('#d2', '9');
-    submit('#d1');
-    type('#d1', '8');
-    type('#d2', '8');
-    submit('#d1');
-    click('[data-act="showsplit"]');
+    click('.method-button[data-value="dist"]');
+    type('#blank-1', '9');
+    type('#blank-2', '9');
+    submit('#blank-1');
+    type('#blank-1', '8');
+    type('#blank-2', '8');
+    submit('#blank-1');
+    click('[data-action="showsplit"]');
     need(P().distribute.stage === 'pieces', 'showsplit failed');
-    wrongTwice('#a1', 'x^2+99', 'x^2+98');
-    click('[data-act="showpiece"]');
+    wrongTwice('#piece-input-1', 'x^2+99', 'x^2+98');
+    click('[data-action="showpiece"]');
     need(P().distribute.done.p1, 'showpiece failed');
-    click('.mode[data-mode="factor"]');
+    click('.mode-button[data-mode="factor"]');
     for (const n of ['997', '998', '999']) {
-      type('#fm', n);
-      type('#fn', '1');
-      submit('#fm');
+      type('#pair-first', n);
+      type('#pair-second', '1');
+      submit('#pair-first');
     }
-    click('[data-act="showpair"]');
+    click('[data-action="showpair"]');
     need(P().factoring.found, 'showpair failed');
-    wrongTwice('#ans', '(x+97)(x+98)', '(x+98)(x+99)');
-    click('[data-act="showfactored"]');
+    wrongTwice('#answer', '(x+97)(x+98)', '(x+98)(x+99)');
+    click('[data-action="showfactored"]');
     need(P().phase === 'done', 'showfactored failed');
-    click('.mode[data-mode="foil"]');
-    click('.meth[data-v="foil"]');
+    click('.mode-button[data-mode="foil"]');
+    click('.method-button[data-value="foil"]');
     console.log('ok  Show me, x², arrow keys, and level reset through real events');
     if (errors.length) {
       console.log('PAGE ERRORS:\n' + errors.join('\n'));

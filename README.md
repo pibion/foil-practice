@@ -92,15 +92,15 @@ The code follows the usual web conventions. There is no single official guide fo
 | --- | --- | --- |
 | JavaScript variables, functions, object fields | `camelCase` | `parseExpression`, `problem.lastWrong` |
 | JavaScript constants that never change | `UPPER_SNAKE_CASE` | `FOIL_ORDER`, `GRAPH_WIDTH` |
-| CSS classes, HTML ids, `data-` attributes | lowercase, words joined with hyphens | `first-blank`, `expr-wrap`, `data-mode` |
-| CSS custom properties | `--lowercase-with-hyphens` | `--font-math`, `--on-accent` |
+| CSS classes, HTML ids, `data-` attributes | lowercase, words joined with hyphens | `term-slot`, `piece-input-1`, `data-action` |
+| CSS custom properties | `--lowercase-with-hyphens` | `--foil-first`, `--step-color` |
 | File names | lowercase | `app.js`, `style.css` |
 
 A few patterns within those:
 
 - Functions that build a piece of the page end in `Html` (`areaModelHtml`), functions that judge an answer start with `check` (`checkFinal`), and functions that respond to browser events start with `handle` (`handleClick`).
-- Names are spelled out. The exceptions are the ones that match the mathematics: `a` and `b` are the two numbers in (x + a)(x + b), `x` and `y` are graph coordinates, and `F`, `O`, `I`, `L` are the FOIL letters (also the colours `--f`, `--o`, `--i`, `--l`).
-- Many CSS class and id names are short abbreviations (`pchk`, `ptop`, `dwrap`). They fit the convention but are not self-explanatory; the labelled sections in `style.css` say what each group is for.
+- Names are spelled out. The exceptions are the ones that match the mathematics: `a` and `b` are the two numbers in (x + a)(x + b), `x` and `y` are graph coordinates, and `F`, `O`, `I`, `L` are the FOIL letters.
+- The same class, id, or `data-` name is used in all three files, so searching for a name finds its markup, its styles, and the script that uses it.
 
 ## Feedback
 

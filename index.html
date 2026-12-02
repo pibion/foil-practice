@@ -23,17 +23,17 @@
 <main>
   <header>
     <h1>Multiply and factor practice</h1>
-    <button type="button" class="btn quiet small" id="optbtn" aria-expanded="false" aria-controls="opts">Options</button>
+    <button type="button" class="button quiet small" id="options-button" aria-expanded="false" aria-controls="options">Options</button>
   </header>
-  <div id="opts" class="optpanel" role="group" aria-label="Problem options" hidden>
-    <label><input type="checkbox" id="o-sq"> Perfect squares only</label>
-    <label><input type="checkbox" id="o-fr"> Include fractions <span class="optnote">(Multiply mode only, for now)</span></label>
+  <div id="options" class="options-panel" role="group" aria-label="Problem options" hidden>
+    <label><input type="checkbox" id="option-squares"> Perfect squares only</label>
+    <label><input type="checkbox" id="option-fractions"> Include fractions <span class="option-note">(Multiply mode only, for now)</span></label>
   </div>
-  <div class="modes" role="group" aria-label="Practice mode"><button type="button" class="btn mode" data-mode="foil" aria-pressed="true">Multiply</button><button type="button" class="btn mode" data-mode="factor" aria-pressed="false">Factor</button></div>
+  <div class="modes" role="group" aria-label="Practice mode"><button type="button" class="button mode-button" data-mode="foil" aria-pressed="true">Multiply</button><button type="button" class="button mode-button" data-mode="factor" aria-pressed="false">Factor</button></div>
   <div id="app"></div>
-  <div id="live" class="sr-only" aria-live="polite"></div>
+  <div id="live-region" class="sr-only" aria-live="polite"></div>
   <footer>
-    <p>Practice multiplying binomials like <span class="m">(<i>x</i> − 3)(<i>x</i> + 7)</span>.</p>
+    <p>Practice multiplying binomials like <span class="math">(<i>x</i> − 3)(<i>x</i> + 7)</span>.</p>
     <p>New to this? Khan Academy has short videos: <a href="https://www.khanacademy.org/math/algebra/x2f8bb11595b61c86:quadratics-multiplying-factoring/x2f8bb11595b61c86:multiply-binomial/v/multiplying-simple-binomials">Multiplying binomials intro</a> and <a href="https://en.khanacademy.org/math/math2/xe2ae2386aa2e13d6:quad-1/xe2ae2386aa2e13d6:binom-mul/v/area-model-for-multiplying-binomials">the area model</a>.</p>
     <p>Comments? Questions? Requests? <a href="https://github.com/pibion/foil-practice/issues/new">Open an issue on GitHub</a>.</p>
     <p><a href="https://github.com/pibion/foil-practice">Source on GitHub</a></p>
