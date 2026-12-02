@@ -217,7 +217,7 @@ button.slot.picked, .box td.picked { box-shadow: inset 0 0 0 2px var(--accent); 
 .slot.like, .box td.like { box-shadow: inset 0 0 0 2px var(--good); }
 .box td.on { box-shadow: inset 0 0 0 2px var(--step); }
 .pairs tr.win td { font-weight: 600; }
-.fr { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: 0.72em; line-height: 1.05; margin: 0 0.08em; font-style: normal; }
+.fr { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: 0.8em; line-height: 1.05; margin: 0 0.08em; font-style: normal; }
 .fr span { padding: 0 0.15em; }
 .fr span:first-child { border-bottom: 0.08em solid currentColor; }
 .optpanel { display: flex; flex-direction: column; gap: 0.45rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.75rem; padding: 0.75rem 1rem; font-size: 0.9375rem; }
@@ -235,8 +235,8 @@ button.slot.picked, .box td.picked { box-shadow: inset 0 0 0 2px var(--accent); 
     <h1>Multiply and factor practice</h1>
     <button type="button" class="btn quiet small" id="optbtn" aria-expanded="false" aria-controls="opts">Options</button>
   </header>
-  <div id="opts" class="optpanel" hidden>
-    <label><input type="checkbox" id="o-sq"> Perfect squares only, with numbers up to 25</label>
+  <div id="opts" class="optpanel" role="group" aria-label="Problem options" hidden>
+    <label><input type="checkbox" id="o-sq"> Perfect squares only</label>
     <label><input type="checkbox" id="o-fr"> Include fractions <span class="optnote">(Multiply mode only, for now)</span></label>
   </div>
   <div class="modes" role="group" aria-label="Practice mode"><button type="button" class="btn mode" data-mode="foil" aria-pressed="true">Multiply</button><button type="button" class="btn mode" data-mode="factor" aria-pressed="false">Factor</button></div>
@@ -797,7 +797,7 @@ function announce() {
     : S.phase === 'pick' && !S.lastPick ? 'All four terms are filled in. Now simplify: choose the two terms that can be combined.'
     : S.phase === 'done' ? (S.shownFinal ? 'Here is the answer.' : 'Correct.') + (S.levelNote === 'up' ? ' Three clean problems in a row. The next one has fewer steps.' : S.levelNote === 'down' ? ' The next problem brings back more steps.' : '') : '';
   live.textContent = '';
-  if (t) setTimeout(function () { live.textContent = t; }, 60);
+  if (t) { t = t.replace(/(\d+)\/(\d+)/g, '$1 over $2'); setTimeout(function () { live.textContent = t; }, 60); }
 }
 function render(user) {
   if (calc) { try { calc.destroy(); } catch (err) {} calc = null; }
@@ -867,7 +867,9 @@ function render(user) {
   }
   if (S.phase !== 'done') h += '<p class="skiprow"><button type="button" class="btn quiet small" data-act="new">Skip to a new problem</button></p>';
   h = h.replace(/(<svg[\s\S]*?<\/svg>)|(<code>[\s\S]*?<\/code>)|(<[^>]*>)|(\d+)\/(\d+)/g, function (all, svg, code, tag, n, d) {
-    return svg || code || tag || '<span class="fr"><span>' + n + '</span><span>' + d + '</span></span>';
+    if (svg || code) return svg || code;
+    if (tag) return tag.replace(/aria-label="[^"]*"/g, function (lab) { return lab.replace(/(\d+)\/(\d+)/g, '$1 over $2'); });
+    return '<span class="fr" role="img" aria-label="' + n + ' over ' + d + '"><span aria-hidden="true">' + n + '</span><span aria-hidden="true">' + d + '</span></span>';
   });
   document.getElementById('app').innerHTML = h;
   Array.prototype.forEach.call(document.querySelectorAll('button:not([disabled])'), function (b) { b.tabIndex = 0; });
@@ -1131,7 +1133,11 @@ if (typeof document !== 'undefined') {
   });
   [['o-sq', 'squares'], ['o-fr', 'fractions']].forEach(function (pair) {
     var box = document.getElementById(pair[0]);
-    if (box) box.addEventListener('change', function () { OPT[pair[1]] = !!box.checked; newProblem(true); });
+    if (box) box.addEventListener('change', function () {
+      OPT[pair[1]] = !!box.checked; newProblem(false); box.focus();
+      var lv = document.getElementById('live'), what = pair[1] === 'squares' ? 'Perfect squares only' : 'Fractions';
+      if (lv) setTimeout(function () { lv.textContent = what + (box.checked ? ' on' : ' off') + '. New problem.'; }, 120);
+    });
   });
   Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (btn) {
     btn.addEventListener('click', function () {

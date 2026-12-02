@@ -34,7 +34,7 @@ The steps fade as you improve. Three clean problems in a row move you up a level
 
 An Options button next to the title opens two choices:
 
-- **Perfect squares only:** every problem is a perfect square such as (x + 17)², with numbers up to 25. Useful practice for completing the square.
+- **Perfect squares only:** every problem is a perfect square such as (x + 17)². Useful practice for completing the square.
 - **Include fractions:** factors such as (x + 1/2)(x − 3/4), with denominators from 2 to 5. Multiply mode only, for now.
 
 ## Typing answers
