@@ -664,7 +664,7 @@ function distWorkHtml() {
       '<form class="ans pieces split" data-form="split" autocomplete="off"><span class="m pjoin">=</span>' +
       '<div class="ptop m"><input id="d1" class="num inB" type="text" aria-label="First blank: what multiplies the quantity x ' + sayNum(a) + '" autocapitalize="off" autocorrect="off" spellcheck="false">' + blk() + '</div><span class="m pjoin">+</span>' +
       '<div class="ptop m"><input id="d2" class="num inC" type="text" aria-label="Second blank: what multiplies the quantity x ' + sayNum(a) + '" autocapitalize="off" autocorrect="off" spellcheck="false">' + blk() + '</div>' +
-      '<div class="pchk wide"><button type="submit" class="btn primary small">Check</button></div></form>' +
+      '<div class="pchk wide"><button type="submit" class="btn primary">Check</button></div></form>' +
       '<p class="hint">Use <code>-</code> for negatives.</p>' + msgHtml(z.miss >= 2 ? '<button type="button" class="btn quiet" data-act="showsplit">Show me</button>' : '');
     return h + '</div>';
   }
@@ -680,7 +680,7 @@ function distWorkHtml() {
   }
   function check(which) {
     if (z.done[which]) return '<span></span>';
-    return '<div class="pchk"><button type="submit" form="' + (which === 'p1' ? 'pf1' : 'pf2') + '" class="btn primary small" aria-label="Check ' + (which === 'p1' ? 'x' : fmtn(b)) + ' times the quantity x ' + sayNum(a) + '"' + (locked(which) ? ' disabled' : '') + '>Check</button></div>';
+    return '<div class="pchk"><button type="submit" form="' + (which === 'p1' ? 'pf1' : 'pf2') + '" class="btn primary" aria-label="Check ' + (which === 'p1' ? 'x' : fmtn(b)) + ' times the quantity x ' + sayNum(a) + '"' + (locked(which) ? ' disabled' : '') + '>Check</button></div>';
   }
   var joinTop = b > 0 ? '+' : '';
   h += '<p class="prompt">Distribute each piece.</p><div class="pieces" id="pieces"><svg id="parc" aria-hidden="true"><path id="parcp"/><path id="parcd" class="dots"/></svg>' +
