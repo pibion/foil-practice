@@ -104,7 +104,7 @@ A few patterns within those:
 
 ## Feedback
 
-Comments, questions, and requests are welcome as [GitHub issues](https://github.com/pibion/foil-practice/issues/new). The same link is at the bottom of the page.
+Comments, questions, and requests are welcome through [this short form](https://docs.google.com/forms/d/e/1FAIpQLSdWyAuE_OUqO-ik8iRC3Hrxw1mv-UxAwLjFaCfVh4KtE-hihw/viewform), which is also linked at the bottom of the page and needs no account. [GitHub issues](https://github.com/pibion/foil-practice/issues) work too.
 
 ## License
 
