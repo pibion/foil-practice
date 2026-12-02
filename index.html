@@ -217,6 +217,13 @@ button.slot.picked, .box td.picked { box-shadow: inset 0 0 0 2px var(--accent); 
 .slot.like, .box td.like { box-shadow: inset 0 0 0 2px var(--good); }
 .box td.on { box-shadow: inset 0 0 0 2px var(--step); }
 .pairs tr.win td { font-weight: 600; }
+.fr { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: 0.72em; line-height: 1.05; margin: 0 0.08em; font-style: normal; }
+.fr span { padding: 0 0.15em; }
+.fr span:first-child { border-bottom: 0.08em solid currentColor; }
+.optpanel { display: flex; flex-direction: column; gap: 0.45rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.75rem; padding: 0.75rem 1rem; font-size: 0.9375rem; }
+.optpanel label { display: flex; align-items: center; gap: 0.5rem; }
+.optpanel input { width: 1.1rem; height: 1.1rem; }
+.optnote { color: var(--muted); font-size: 0.8125rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .row { display: flex; gap: 0.625rem; flex-wrap: wrap; align-items: center; }
 @media (prefers-reduced-motion: reduce) { .t { transition: none; } }
@@ -226,7 +233,12 @@ button.slot.picked, .box td.picked { box-shadow: inset 0 0 0 2px var(--accent); 
 <main>
   <header>
     <h1>Multiply and factor practice</h1>
+    <button type="button" class="btn quiet small" id="optbtn" aria-expanded="false" aria-controls="opts">Options</button>
   </header>
+  <div id="opts" class="optpanel" hidden>
+    <label><input type="checkbox" id="o-sq"> Perfect squares only, with numbers up to 25</label>
+    <label><input type="checkbox" id="o-fr"> Include fractions <span class="optnote">(Multiply mode only, for now)</span></label>
+  </div>
   <div class="modes" role="group" aria-label="Practice mode"><button type="button" class="btn mode" data-mode="foil" aria-pressed="true">Multiply</button><button type="button" class="btn mode" data-mode="factor" aria-pressed="false">Factor</button></div>
   <div id="app"></div>
   <div id="live" class="sr-only" aria-live="polite"></div>
@@ -242,15 +254,38 @@ var NAMES = { F: 'First', O: 'Outer', I: 'Inner', L: 'Last' };
 var S = {}, focusPiece = null, focusBlank = 'd1';
 var G = { mode: 'foil', method: 'foil', foil: { level: 1, clean: 0, rough: 0, max: 3 }, factor: { level: 1, clean: 0, rough: 0, max: 2 } };
 
-function rnd() { var n = 1 + Math.floor(Math.random() * 12); return Math.random() < 0.5 ? -n : n; }
+var OPT = { squares: false, fractions: false };
+function nz(x) { return Math.round(x * 3600) / 3600; }
+function frac(x) {
+  x = Math.abs(x);
+  for (var d = 1; d <= 3600; d++) { var n = x * d; if (Math.abs(n - Math.round(n)) < 1e-7) return { n: Math.round(n), d: d }; }
+  return { n: Math.round(x * 3600), d: 3600 };
+}
+function fmtAbs(x) { var f = frac(x); return f.d === 1 ? '' + f.n : f.n + '/' + f.d; }
+function sayAbs(x) { var f = frac(x); return f.d === 1 ? '' + f.n : f.n + ' over ' + f.d; }
+function ltx(x) { var f = frac(x); return f.d === 1 ? '' + f.n : '\\frac{' + f.n + '}{' + f.d + '}'; }
+function toNum(raw) {
+  var t = String(raw).replace(/\s+/g, '').replace(/[−–—]/g, '-'), m = /^([+-]?)(\d+(?:\.\d+)?)(?:\/(\d+))?$/.exec(t);
+  if (!m || (m[3] && +m[3] === 0)) return null;
+  var v = +m[2] / (m[3] ? +m[3] : 1);
+  return nz(m[1] === '-' ? -v : v);
+}
+function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+function rint(max) { var n = 1 + Math.floor(Math.random() * max); return Math.random() < 0.5 ? -n : n; }
+function rfrac(halves) {
+  var ds = halves ? [2, 2, 2, 3, 4] : [2, 2, 3, 4, 5], d = ds[Math.floor(Math.random() * ds.length)], n;
+  do { n = 1 + Math.floor(Math.random() * (d === 2 ? 9 : 7)); } while (gcd(n, d) !== 1);
+  return nz((Math.random() < 0.5 ? -1 : 1) * n / d);
+}
+function rnd() { return rint(12); }
 function mag(c, pow) {
   var m = Math.abs(c);
-  if (pow === 0) return '' + m;
-  return (m === 1 ? '' : m) + 'x' + (pow === 2 ? '²' : '');
+  if (pow === 0) return fmtAbs(m);
+  return (m === 1 ? '' : fmtAbs(m)) + 'x' + (pow === 2 ? '²' : '');
 }
 function signed(c, pow) { return (c < 0 ? '−' : '') + mag(c, pow); }
 function joined(c, pow) { return (c < 0 ? '− ' : '+ ') + mag(c, pow); }
-function fac(n) { return n < 0 ? '(−' + Math.abs(n) + ')' : '' + n; }
+function fac(n) { return n < 0 ? '(−' + fmtAbs(n) + ')' : fmtAbs(n); }
 function poly(c) {
   var out = '';
   for (var p = 2; p >= 0; p--) { if (c[p] === 0) continue; out += out ? ' ' + joined(c[p], p) : signed(c[p], p); }
@@ -261,7 +296,7 @@ function def(k) {
   if (k === 'F') return { t: ['x1', 'x2'], l: 'x', r: 'x', pow: 2, coef: 1 };
   if (k === 'O') return { t: ['x1', 'b'], l: 'x', r: fac(b), pow: 1, coef: b };
   if (k === 'I') return { t: ['a', 'x2'], l: fac(a), r: 'x', pow: 1, coef: a };
-  return { t: ['a', 'b'], l: fac(a), r: fac(b), pow: 0, coef: a * b };
+  return { t: ['a', 'b'], l: fac(a), r: fac(b), pow: 0, coef: nz(a * b) };
 }
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 var SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
@@ -293,12 +328,12 @@ function parse(raw) {
   if (!parts || parts.join('') !== s) return { err: 'read' };
   var c = [0, 0, 0], other = false, n1 = 0, single = null, terms = [];
   for (var i = 0; i < parts.length; i++) {
-    var m = /^([+-]?)(\d*)(?:x\^(\d+)|(x))?$/.exec(parts[i]);
+    var m = /^([+-]?)(\d+(?:\.\d+)?)?(?:\/(\d+))?(?:(x)(?:\^(\d+))?)?(?:\/(\d+))?$/.exec(parts[i]);
     if (!m) return { err: 'read' };
-    var pow = m[3] ? +m[3] : m[4] ? 1 : 0;
-    if (pow === 0 && m[2] === '') return { err: 'read' };
-    var coef = (m[2] === '' ? 1 : +m[2]) * (m[1] === '-' ? -1 : 1);
-    if (pow > 2) other = true; else c[pow] += coef;
+    var hasX = !!m[4], pow = hasX ? (m[5] ? +m[5] : 1) : 0, den = m[3] || m[6];
+    if ((m[3] && m[6]) || (m[3] && m[2] === undefined) || (!hasX && m[2] === undefined) || (den && +den === 0)) return { err: 'read' };
+    var coef = nz((m[2] === undefined ? 1 : +m[2]) / (den ? +den : 1)) * (m[1] === '-' ? -1 : 1);
+    if (pow > 2) other = true; else c[pow] = nz(c[pow] + coef);
     if (pow === 1) n1++;
     single = { pow: pow, coef: coef };
     terms.push(pow + ':' + coef);
@@ -317,6 +352,13 @@ function newProblem(user, keep) {
   S = { a: rnd(), b: rnd(), steps: {}, active: null, phase: 'foil', picked: [], pairTried: [], finalTried: [], finalMisses: 0, msg: null };
   var kind = Math.random();
   if (kind < 0.25) S.b = S.a; else if (kind < 0.375) S.b = -S.a;
+  var useFr = OPT.fractions && G.mode === 'foil';
+  if (useFr) {
+    S.a = rfrac(false); S.b = Math.random() < 0.5 ? rint(6) : rfrac(false);
+    if (kind < 0.25) S.b = S.a; else if (kind < 0.375) S.b = -S.a;
+    if (Math.random() < 0.5) { var sw = S.a; S.a = S.b; S.b = sw; }
+  }
+  if (OPT.squares) { S.a = useFr ? rfrac(true) : rint(25); S.b = S.a; }
   if (keep && ka) { S.a = ka; S.b = kb; }
   S.dz = { stage: 'split', miss: 0, done: { p1: false, p2: false }, pm: { p1: 0, p2: 0 }, tried: [] };
   focusPiece = null; focusBlank = 'd1';
@@ -363,7 +405,7 @@ function pick(k) {
   S.picked = [];
   if (p[0] === 'O' && p[1] === 'I') {
     S.phase = 'final';
-    S.msg = { kind: 'good', text: S.a + S.b === 0 ? 'Yes. Those are like terms, and here they add to zero.' : 'Yes. Both are a number times x, so they combine.' };
+    S.msg = { kind: 'good', text: nz(S.a + S.b) === 0 ? 'Yes. Those are like terms, and here they add to zero.' : 'Yes. Both are a number times x, so they combine.' };
     return;
   }
   var A = def(p[0]), B = def(p[1]);
@@ -373,7 +415,7 @@ function pick(k) {
   S.msg = { kind: 'bad', text: label + " can't be combined: one is " + kind(p[0]) + ', the other is ' + kind(p[1]) + '.' };
 }
 function checkFinal(raw) {
-  var p = parse(raw), want = [S.a * S.b, S.a + S.b, 1];
+  var p = parse(raw), want = [nz(S.a * S.b), nz(S.a + S.b), 1];
   if (p.err) { S.msg = { kind: 'bad', text: readErr(p.err) }; return; }
   var eq = !p.other && p.c[0] === want[0] && p.c[1] === want[1] && p.c[2] === want[2];
   if (eq && p.n1 > 1) { S.msg = { kind: 'bad', text: "That's equal, but the x terms aren't combined yet. Add them into one term." }; return; }
@@ -399,7 +441,7 @@ function inputHtml(label, brief) {
   return '<form class="ans" data-form="1" autocomplete="off"><input id="ans" type="text" aria-label="' + label + '" autocapitalize="off" autocorrect="off" spellcheck="false">' +
     '<button type="button" class="btn sq" tabindex="0" data-act="sq" aria-label="Insert squared">x²</button>' +
     '<button type="submit" class="btn primary">Check</button></form>' +
-    '<p class="hint">' + (brief ? '' : 'For x squared, type <code>x^2</code>, <code>xx</code>, or <code>x*x</code> (each turns into x²), or use the x² button. ') + 'Use <code>-</code> for negatives.</p>';
+    '<p class="hint">' + (brief ? '' : 'For x squared, type <code>x^2</code>, <code>xx</code>, or <code>x*x</code> (each turns into x²), or use the x² button. ') + 'Use <code>-</code> for negatives.' + (OPT.fractions && G.mode === 'foil' ? ' Type fractions like <code>3/4</code>, and <code>3/4x</code> for three-quarters of x.' : '') + '</p>';
 }
 function finish() {
   S.phase = 'done'; S.msg = null; S.levelNote = '';
@@ -425,12 +467,12 @@ function doneHtml(resultHtml) {
     (S.pred.gx && S.pred.gy ? msgHtml() + graphView(null) + '<div class="row"><button type="button" class="btn primary" data-act="new">New problem</button></div>' : predHtml(S.pred.gx ? 'gy' : 'gx')) + '</div>';
 }
 function checkFour(raw) {
-  var p = parse(raw), want = [S.a * S.b, S.a + S.b, 1];
+  var p = parse(raw), want = [nz(S.a * S.b), nz(S.a + S.b), 1];
   if (p.err) { S.msg = { kind: 'bad', text: readErr(p.err) }; return; }
   var eq = !p.other && p.c[0] === want[0] && p.c[1] === want[1] && p.c[2] === want[2];
   if (eq) {
     if (p.n1 <= 1 && p.n <= 3) { ORDER.forEach(function (k) { S.steps[k].done = true; }); finish(); return; }
-    var need = ['2:1', '1:' + S.b, '1:' + S.a, '0:' + (S.a * S.b)].sort().join(' ');
+    var need = ['2:1', '1:' + S.b, '1:' + S.a, '0:' + (nz(S.a * S.b))].sort().join(' ');
     if (p.terms.slice().sort().join(' ') !== need) { S.msg = { kind: 'bad', text: "That adds up to the right total, but these aren't the four separate products. Write First, Outer, Inner, and Last, one term each." }; return; }
     ORDER.forEach(function (k) { S.steps[k].done = true; });
     S.phase = 'final'; S.msg = { kind: 'good', text: 'All four products are right. Now combine the like terms.' };
@@ -446,7 +488,7 @@ function toInt(raw) {
   return /^[+-]?\d+$/.test(t) ? parseInt(t, 10) : null;
 }
 function checkPair(mRaw, nRaw) {
-  var m = toInt(mRaw), n = toInt(nRaw), p = S.a * S.b, f = S.f;
+  var m = toInt(mRaw), n = toInt(nRaw), p = nz(S.a * S.b), f = S.f;
   if (m === null || n === null) { S.msg = { kind: 'bad', text: 'Enter two whole numbers, like 3 and -7.' }; return; }
   if (m * n !== p) { f.miss++; S.missed = true; S.msg = { kind: 'bad', text: fmtn(m) + ' × ' + fmtn(n) + ' = ' + fmtn(m * n) + ', not ' + fmtn(p) + '.' }; return; }
   if (f.pairs.some(function (r) { return (r.m === m && r.n === n) || (r.m === n && r.n === m); })) { S.msg = { kind: 'bad', text: 'You already listed that pair.' }; return; }
@@ -472,7 +514,7 @@ function checkExpand(raw) {
   S.msg = { kind: 'good', text: 'Yes, that is what this pair gives. Does it match?' };
 }
 function judge(v) {
-  var f = S.f, s = S.a + S.b, row = f.pairs.filter(function (r) { return r.exp && !r.judged; })[0];
+  var f = S.f, s = nz(S.a + S.b), row = f.pairs.filter(function (r) { return r.exp && !r.judged; })[0];
   if (!row) return;
   var match = row.m + row.n === s;
   if ((v === 'yes') !== match) { f.miss++; S.missed = true; S.msg = { kind: 'bad', text: 'Look again. Compare the x terms.' }; return; }
@@ -482,7 +524,7 @@ function judge(v) {
 }
 function checkFactored(raw) {
   var t = String(raw).toLowerCase().replace(/\s+/g, '').replace(/[−–—]/g, '-').replace(/²/g, '^2').replace(/[·×*]/g, '');
-  var a = S.a, b = S.b, s = a + b, p = a * b, f = S.f, m, n;
+  var a = S.a, b = S.b, s = nz(a + b), p = nz(a * b), f = S.f, m, n;
   var two = /^\(x([+-]\d+)\)\(x([+-]\d+)\)$/.exec(t), sq = /^\(x([+-]\d+)\)\^2$/.exec(t);
   if (two) { m = +two[1]; n = +two[2]; } else if (sq) { m = n = +sq[1]; }
   else { S.msg = { kind: 'bad', text: 'Write it like (x + 2)(x - 5).' }; return; }
@@ -502,7 +544,7 @@ function factoredHtml() {
   return '(<i>x</i> ' + sgn(S.a) + ')(<i>x</i> ' + sgn(S.b) + ')';
 }
 function factorHtml() {
-  var a = S.a, b = S.b, s = a + b, p = a * b, f = S.f;
+  var a = S.a, b = S.b, s = nz(a + b), p = nz(a * b), f = S.f;
   var expr = poly([p, s, 1]).replace(/x/g, '<i>x</i>');
   var h = '<section class="panel"><h2 class="sr-only">Problem</h2><div class="expr-wrap flat"><div class="expr" role="img" aria-label="' + sayPoly([p, s, 1]) + '">' + expr + '</div></div>';
   if (S.phase === 'done') return h + doneHtml('<span class="rp">' + expr + '</span> <span class="rp">= ' + factoredHtml() + '</span>') + '</section>';
@@ -541,18 +583,18 @@ function factorHtml() {
   h += msgHtml(more) + triedHtml(f.tried) + (S.lastWrong ? graphView(S.lastWrong) : '');
   return h + '</div></section>';
 }
-function sayNum(n) { return (n < 0 ? 'minus ' : 'plus ') + Math.abs(n); }
+function sayNum(n) { return (n < 0 ? 'minus ' : 'plus ') + sayAbs(n); }
 function sayFactors() { return 'the quantity x ' + sayNum(S.a) + ', times the quantity x ' + sayNum(S.b); }
 function sayPoly(c) {
   var out = '';
   for (var p = 2; p >= 0; p--) {
     if (c[p] === 0) continue;
-    var m = Math.abs(c[p]), body = p === 0 ? '' + m : (m === 1 ? '' : m + ' ') + (p === 2 ? 'x squared' : 'x');
+    var m = Math.abs(c[p]), body = p === 0 ? sayAbs(m) : (m === 1 ? '' : sayAbs(m) + ' ') + (p === 2 ? 'x squared' : 'x');
     out += out ? (c[p] < 0 ? ' minus ' : ' plus ') + body : (c[p] < 0 ? 'minus ' : '') + body;
   }
   return out || '0';
 }
-function sgn(n) { return (n < 0 ? '− ' : '+ ') + Math.abs(n); }
+function sgn(n) { return (n < 0 ? '− ' : '+ ') + fmtAbs(n); }
 function signWord(n) { return n < 0 ? 'negative' : 'positive'; }
 function rootsLabel(arr) {
   var u = arr.slice().sort(function (x, y) { return x - y; });
@@ -564,7 +606,7 @@ function shuffle(list) {
   return list;
 }
 function makeOptions() {
-  var a = S.a, b = S.b, s = a + b, p = a * b;
+  var a = S.a, b = S.b, s = nz(a + b), p = nz(a * b);
   var right = rootsLabel([-a, -b]), seen = {}, xs = [{ label: right, ok: true }];
   seen[right] = 1;
   [[a, b], [p, p], [s, s], [-p, -p], [-s, -s], [p + 1, p + 1]].forEach(function (c) {
@@ -591,7 +633,7 @@ function predHtml(q) {
     '<p class="skip"><button type="button" class="btn quiet" data-act="pred" data-q="skip">Skip to the graph</button></p>';
 }
 function predict(q, v) {
-  var a = S.a, b = S.b, s = a + b, p = a * b, ok, right;
+  var a = S.a, b = S.b, s = nz(a + b), p = nz(a * b), ok, right;
   if (q === 'skip') { S.pred.gx = S.pred.gy = 'done'; S.msg = null; return; }
   if (q === 'L') {
     right = p > 0 ? 'pos' : 'neg'; ok = v === right; S.pred.L = 'done';
@@ -608,15 +650,15 @@ function predict(q, v) {
   if (!o) return;
   ok = !!o.ok;
   if (!ok && q === 'gx') {
-    var bad = o.vals.filter(function (x) { return x !== -a && x !== -b; })[0], u = bad + a, w = bad + b;
+    var bad = o.vals.filter(function (x) { return x !== -a && x !== -b; })[0], u = nz(bad + a), w = nz(bad + b);
     o.tried = true;
     if (bad === undefined) { S.msg = { kind: 'bad', text: 'Not quite. x = ' + fmtn(o.vals[0]) + ' does make it 0, but so does another value of x. Find both and try again.' }; return; }
-    S.msg = { kind: 'bad', text: 'Not quite. Try x = ' + fmtn(bad) + ': (' + fmtn(bad) + ' ' + sgn(a) + ')(' + fmtn(bad) + ' ' + sgn(b) + ') = (' + fmtn(u) + ')(' + fmtn(w) + ') = ' + fmtn(u * w) + ', which is not 0. The curve crosses the x-axis only where y = 0. Try again.' };
+    S.msg = { kind: 'bad', text: 'Not quite. Try x = ' + fmtn(bad) + ': (' + fmtn(bad) + ' ' + sgn(a) + ')(' + fmtn(bad) + ' ' + sgn(b) + ') = (' + fmtn(u) + ')(' + fmtn(w) + ') = ' + fmtn(nz(u * w)) + ', which is not 0. The curve crosses the x-axis only where y = 0. Try again.' };
     return;
   }
   if (!ok) {
     o.tried = true;
-    var plug = '0²' + (s ? ' ' + (s < 0 ? '− ' : '+ ') + (Math.abs(s) === 1 ? '' : Math.abs(s) + ' · ') + '0' : '') + ' ' + sgn(p);
+    var plug = '0²' + (s ? ' ' + (s < 0 ? '− ' : '+ ') + (Math.abs(s) === 1 ? '' : fmtAbs(s) + ' · ') + '0' : '') + ' ' + sgn(p);
     S.msg = { kind: 'bad', text: 'Not quite. On the y-axis, x = 0. Putting x = 0 into ' + poly([p, s, 1]) + ' gives ' + plug + ', which is not ' + fmtn(o.val) + '. Work it out and try again.' };
     return;
   }
@@ -658,7 +700,7 @@ function distExprHtml() {
 function distWorkHtml() {
   var a = S.a, b = S.b, z = S.dz, h = '<div class="work steps">';
   var it = function (t) { return t.replace(/x/g, '<i>x</i>'); };
-  var p1 = '<span class="cB"><i>x</i></span>' + blk(), p2 = '<span class="cC">' + Math.abs(b) + '</span>' + blk(), join = b < 0 ? ' − ' : ' + ';
+  var p1 = '<span class="cB"><i>x</i></span>' + blk(), p2 = '<span class="cC">' + fmtAbs(b) + '</span>' + blk(), join = b < 0 ? ' − ' : ' + ';
   if (z.stage === 'split') {
     h += '<p class="prompt">Multiply <span class="m">' + blk() + '</span> by each term of the other factor. What goes in the blanks?</p>' +
       '<form class="ans pieces split" data-form="split" autocomplete="off"><span class="m pjoin">=</span>' +
@@ -669,13 +711,13 @@ function distWorkHtml() {
     return h + '</div>';
   }
   function top(which) {
-    var mult = which === 'p1' ? '<span class="t cB" data-pt="p1m"><i>x</i></span>' : '<span class="t cC" data-pt="p2m">' + (b < 0 ? '− ' : '') + Math.abs(b) + '</span>';
+    var mult = which === 'p1' ? '<span class="t cB" data-pt="p1m"><i>x</i></span>' : '<span class="t cC" data-pt="p2m">' + (b < 0 ? '− ' : '') + fmtAbs(b) + '</span>';
     return '<div class="ptop m">' + mult + '<span class="cA">(</span><span class="t cA" data-pt="' + which + 'i1"><i>x</i></span><span class="t cA" data-pt="' + which + 'i2">' + sgn(a) + '</span><span class="cA">)</span></div>';
   }
   function locked(which) { return which === 'p2' && !z.done.p1; }
   function bottom(which) {
     var first = which === 'p1', col = first ? 'inB' : 'inC';
-    if (z.done[which]) return '<div class="pbot"><span class="pans m ' + col + '">' + it(first ? poly([0, a, 1]) : poly([a * b, b, 0])) + '</span></div>';
+    if (z.done[which]) return '<div class="pbot"><span class="pans m ' + col + '">' + it(first ? poly([0, a, 1]) : poly([nz(a * b), b, 0])) + '</span></div>';
     return '<div class="pbot"><form class="ans pform" id="' + (first ? 'pf1' : 'pf2') + '" data-form="piece" data-p="' + which + '" autocomplete="off"><input id="' + (first ? 'a1' : 'a2') + '" class="' + col + '" type="text"' + (locked(which) ? ' disabled' : '') + ' aria-label="' + (first ? 'x' : fmtn(b)) + ' times (x ' + sgn(a) + ')" autocapitalize="off" autocorrect="off" spellcheck="false"></form></div>';
   }
   function check(which) {
@@ -697,9 +739,9 @@ function checkSplit(v1, v2) {
   var z = S.dz, b = S.b, norm = function (v) { return String(v).toLowerCase().replace(/\s+/g, '').replace(/[−–—]/g, '-'); };
   var t1 = norm(v1), t2 = norm(v2), isX = function (t) { return t === 'x' || t === '1x' || t === '+x'; };
   if (!t1 || !t2) { S.msg = { kind: 'bad', text: 'Fill in both blanks.' }; return; }
-  if ((isX(t1) && toInt(t2) === b) || (isX(t2) && toInt(t1) === b)) { z.stage = 'pieces'; z.tried = []; S.msg = { kind: 'good', text: 'Yes. The factor (x ' + sgn(S.a) + ') multiplies each of the terms.' }; return; }
+  if ((isX(t1) && toNum(t2) === b) || (isX(t2) && toNum(t1) === b)) { z.stage = 'pieces'; z.tried = []; S.msg = { kind: 'good', text: 'Yes. The factor (x ' + sgn(S.a) + ') multiplies each of the terms.' }; return; }
   z.miss++; S.missed = true;
-  var n = isX(t1) ? toInt(t2) : isX(t2) ? toInt(t1) : null;
+  var n = isX(t1) ? toNum(t2) : isX(t2) ? toNum(t1) : null;
   S.msg = { kind: 'bad', text: n !== null && n === -b ? 'Close. Keep the sign with the number.' : 'Not quite. The other factor is (x ' + sgn(b) + '). Its two terms go in the blanks.' };
 }
 function completePiece(which) {
@@ -713,7 +755,7 @@ function checkPiece(raw, which) {
   var z = S.dz, a = S.a, b = S.b, first = which === 'p1', p = parse(raw);
   if (z.done[which] || (which === 'p2' && !z.done.p1)) return;
   if (p.err) { S.msg = { kind: 'bad', text: readErr(p.err) }; return; }
-  var want = first ? [0, a, 1] : [a * b, b, 0];
+  var want = first ? [0, a, 1] : [nz(a * b), b, 0];
   if (!p.other && p.c[0] === want[0] && p.c[1] === want[1] && p.c[2] === want[2]) {
     if (!completePiece(which)) S.msg = { kind: 'good', text: 'Yes. Now the other piece.' };
     return;
@@ -762,7 +804,7 @@ function render(user) {
   var a = S.a, b = S.b, act = S.active, d = act ? def(act) : null;
   var M = G.mode === 'foil' && S.level === 1 ? G.method : 'none', ord = M === 'dist' ? ['F', 'I', 'O', 'L'] : ORDER;
   function term(id, html) { return '<span class="t' + (d && d.t.indexOf(id) >= 0 ? ' hl' : '') + '" data-t="' + id + '">' + html + '</span>'; }
-  function sn(n) { return (n < 0 ? '− ' : '+ ') + Math.abs(n); }
+  function sn(n) { return (n < 0 ? '− ' : '+ ') + fmtAbs(n); }
   var h;
   if (G.mode === 'factor') h = statusHtml() + factorHtml();
   else {
@@ -817,13 +859,16 @@ function render(user) {
     h += triedHtml(S.finalTried) + (S.lastWrong ? graphView(S.lastWrong) : '') + '</div>';
   } else if (S.phase === 'done') {
     h += '<div class="work"><p class="msg good">' + (S.shownFinal ? 'Here is the simplified form.' : 'Correct.') + '</p>' +
-      '<p class="result" id="result" tabindex="-1"><span class="rp">(<i>x</i> ' + sn(a) + ')(<i>x</i> ' + sn(b) + ')</span> <span class="rp">= ' + poly([a * b, a + b, 1]).replace(/x/g, '<i>x</i>') + '</span></p>' +
+      '<p class="result" id="result" tabindex="-1"><span class="rp">(<i>x</i> ' + sn(a) + ')(<i>x</i> ' + sn(b) + ')</span> <span class="rp">= ' + poly([nz(a * b), nz(a + b), 1]).replace(/x/g, '<i>x</i>') + '</span></p>' +
       noteHtml() + levelNoteHtml() + (S.pred.gx && S.pred.gy ? msgHtml() + graphView(null) + '<div class="row"><button type="button" class="btn primary" data-act="new">New problem</button></div>' : predHtml(S.pred.gx ? 'gy' : 'gx')) + '</div>';
   }
   h += '</section>';
   }
   }
   if (S.phase !== 'done') h += '<p class="skiprow"><button type="button" class="btn quiet small" data-act="new">Skip to a new problem</button></p>';
+  h = h.replace(/(<svg[\s\S]*?<\/svg>)|(<code>[\s\S]*?<\/code>)|(<[^>]*>)|(\d+)\/(\d+)/g, function (all, svg, code, tag, n, d) {
+    return svg || code || tag || '<span class="fr"><span>' + n + '</span><span>' + d + '</span></span>';
+  });
   document.getElementById('app').innerHTML = h;
   Array.prototype.forEach.call(document.querySelectorAll('button:not([disabled])'), function (b) { b.tabIndex = 0; });
   drawArc();
@@ -841,12 +886,13 @@ function render(user) {
   S.justPred = false;
   if (S.phase === 'done') mountDesmos();
 }
-function fmtn(n) { return (n < 0 ? '−' : '') + Math.abs(n); }
+function fmtn(n) { return (n < 0 ? '−' : '') + fmtAbs(n); }
 function niceStep(r) { var raw = r / 6, p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), m = raw / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
 function asciiEqs() {
-  var a = S.a, b = S.b, s = a + b, p = a * b;
-  function fa(n) { return '(x' + (n < 0 ? '-' : '+') + Math.abs(n) + ')'; }
-  return 'y=' + fa(a) + fa(b) + '\ny=x^2' + (s ? (s < 0 ? '-' : '+') + (Math.abs(s) === 1 ? '' : Math.abs(s)) + 'x' : '') + (p < 0 ? '-' : '+') + Math.abs(p);
+  var a = S.a, b = S.b, s = nz(a + b), p = nz(a * b);
+  function av(n) { var f = frac(n); return f.d === 1 ? '' + f.n : '(' + f.n + '/' + f.d + ')'; }
+  function fa(n) { return '(x' + (n < 0 ? '-' : '+') + av(n) + ')'; }
+  return 'y=' + fa(a) + fa(b) + '\ny=x^2' + (s ? (s < 0 ? '-' : '+') + (Math.abs(s) === 1 ? '' : av(s)) + 'x' : '') + (p < 0 ? '-' : '+') + av(p);
 }
 function pasteHint() {
   var touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -855,7 +901,7 @@ function pasteHint() {
   return 'Click the graph to copy the equations and open Desmos. In Desmos, click the first empty line and press the keys <kbd>' + (mac ? 'command' : 'Ctrl') + '</kbd> + <kbd>v</kbd> to paste. Both curves appear.';
 }
 function graphView(w) {
-  var a = S.a, b = S.b, s = a + b, p = a * b, r1 = -a, r2 = -b;
+  var a = S.a, b = S.b, s = nz(a + b), p = nz(a * b), r1 = -a, r2 = -b;
   var f = function (x) { return (x + a) * (x + b); };
   var g = w ? function (x) { return w[2] * x * x + w[1] * x + w[0]; } : function (x) { return x * x + s * x + p; };
   var x0 = Math.min(r1, r2, 0) - 3, x1 = Math.max(r1, r2, 0) + 3;
@@ -874,7 +920,7 @@ function graphView(w) {
     var right = X(0) < W - 90;
     o += '<circle r="5" cx="' + X(0) + '" cy="' + Y(p) + '"/><text class="pt" text-anchor="' + (right ? 'start' : 'end') + '" x="' + (X(0) + (right ? 10 : -10)) + '" y="' + (Y(p) + (p < 0 ? 16 : -8)) + '">(0, ' + fmtn(p) + ')</text>';
   }
-  function sn(n) { return (n < 0 ? '− ' : '+ ') + Math.abs(n); }
+  function sn(n) { return (n < 0 ? '− ' : '+ ') + fmtAbs(n); }
   var it = function (t) { return t.replace(/x/g, '<i>x</i>'); };
   return '<div class="graph"' + (w ? ' style="margin-top:1rem"' : '') + '><h3>' + (w ? 'Your answer next to the original' : 'Two ways to write it, one curve') + '</h3><div class="legend"><span><i class="sw-band"></i><span class="m">y = ' + it('(x ' + sn(a) + ')(x ' + sn(b) + ')') + '</span></span><span><i class="sw-thin' + (w ? ' wrong' : '') + '"></i><span class="m">' + (w ? 'your answer: ' : '') + 'y = ' + it(poly(w || [p, s, 1])) + '</span></span></div>' +
     (w ? '' : '<p class="pre">The thin line sits exactly on top of the thick band, so both forms give the same y for every x. The marked points are where the curve crosses the x-axis and the y-axis. Knowing these is helpful for plotting the curve yourself.</p>') +
@@ -899,17 +945,17 @@ function loadDesmos(cb) {
   document.head.appendChild(sc);
 }
 function graphBounds() {
-  var a = S.a, b = S.b, s = a + b, r1 = -a, r2 = -b;
+  var a = S.a, b = S.b, s = nz(a + b), r1 = -a, r2 = -b;
   var f = function (x) { return (x + a) * (x + b); };
   var x0 = Math.min(r1, r2, 0) - 3, x1 = Math.max(r1, r2, 0) + 3;
   var y0 = Math.min(f(-s / 2), 0), y1 = Math.max(f(x0), f(x1), 0), pad = (y1 - y0) * 0.1;
   return { left: x0, right: x1, bottom: y0 - pad, top: y1 + pad };
 }
 function desmosLatex() {
-  var a = S.a, b = S.b, s = a + b, p = a * b;
-  function sg(n) { return (n < 0 ? '-' : '+') + Math.abs(n); }
+  var a = S.a, b = S.b, s = nz(a + b), p = nz(a * b);
+  function sg(n) { return (n < 0 ? '-' : '+') + ltx(n); }
   return ['y=\\left(x' + sg(a) + '\\right)\\left(x' + sg(b) + '\\right)',
-    'y=x^{2}' + (s ? (s < 0 ? '-' : '+') + (Math.abs(s) === 1 ? '' : Math.abs(s)) + 'x' : '') + sg(p)];
+    'y=x^{2}' + (s ? (s < 0 ? '-' : '+') + (Math.abs(s) === 1 ? '' : ltx(s)) + 'x' : '') + sg(p)];
 }
 function mountDesmos() {
   var box = document.getElementById('dcalc'), wrap = document.getElementById('dwrap'), fb = document.getElementById('dfallback');
@@ -921,8 +967,8 @@ function mountDesmos() {
     var lx = desmosLatex();
     calc.setExpression({ id: 'factored', latex: lx[0], color: '#2d70b3', lineWidth: 9, lineOpacity: 0.75 });
     calc.setExpression({ id: 'expanded', latex: lx[1], color: '#000000', lineWidth: 2, lineOpacity: 1 });
-    var pts = (S.a === S.b ? [[-S.a, 0]] : [[-S.a, 0], [-S.b, 0]]).concat([[0, S.a * S.b]]);
-    pts.forEach(function (pt, i) { calc.setExpression({ id: 'pt' + i, latex: '\\left(' + pt[0] + ',' + pt[1] + '\\right)', color: '#000000', showLabel: true }); });
+    var pts = (S.a === S.b ? [[-S.a, 0]] : [[-S.a, 0], [-S.b, 0]]).concat([[0, nz(S.a * S.b)]]);
+    pts.forEach(function (pt, i) { calc.setExpression({ id: 'pt' + i, latex: '\\left(' + (pt[0] < 0 ? '-' : '') + ltx(pt[0]) + ',' + (pt[1] < 0 ? '-' : '') + ltx(pt[1]) + '\\right)', color: '#000000', showLabel: true }); });
     calc.setMathBounds(graphBounds());
     if (fb) fb.hidden = true;
   } catch (err) { wrap.hidden = true; if (fb) fb.hidden = false; calc = null; }
@@ -1077,6 +1123,15 @@ if (typeof document !== 'undefined') {
     var keep = S.msg && S.msg.kind === 'bad' && parse(v).err;
     render(true);
     if (keep) { var inp = document.getElementById('ans'); if (inp) inp.value = v; }
+  });
+  var optBtn = document.getElementById('optbtn'), optPanel = document.getElementById('opts');
+  if (optBtn && optPanel) optBtn.addEventListener('click', function () {
+    var open = optBtn.getAttribute('aria-expanded') !== 'true';
+    optBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); optPanel.hidden = !open;
+  });
+  [['o-sq', 'squares'], ['o-fr', 'fractions']].forEach(function (pair) {
+    var box = document.getElementById(pair[0]);
+    if (box) box.addEventListener('change', function () { OPT[pair[1]] = !!box.checked; newProblem(true); });
   });
   Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (btn) {
     btn.addEventListener('click', function () {

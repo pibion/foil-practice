@@ -30,11 +30,19 @@ Switch to **Factor** to go the other way. Given something like x² + 4x − 21, 
 
 The steps fade as you improve. Three clean problems in a row move you up a level: from guided steps, to writing all four products at once, to writing the simplified answer directly. Two problems in a row with misses bring back more steps, and a "Bring back the steps" button returns to guided mode at any time. Levels reset when the page is closed.
 
+## Options
+
+An Options button next to the title opens two choices:
+
+- **Perfect squares only:** every problem is a perfect square such as (x + 17)², with numbers up to 25. Useful practice for completing the square.
+- **Include fractions:** factors such as (x + 1/2)(x − 3/4), with denominators from 2 to 5. Multiply mode only, for now.
+
 ## Typing answers
 
 - For x squared, type `x^2`, `xx`, or `x*x` (each turns into x² as you type), or use the x² button.
 - `x2` is not read as x squared, because it could also mean 2 times x. The page asks which you meant.
 - Use `-` for negatives.
+- Type fractions like `3/4`, and `3/4x` or `3x/4` for three-quarters of x.
 - It's more polite to put the number in front of the variable: write `7x`, not `x*7`.
 
 ## Keyboard use
